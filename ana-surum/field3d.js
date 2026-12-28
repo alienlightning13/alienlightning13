@@ -30,6 +30,34 @@ const leafy = (p, x, y, z, r, c) => { for (let i = 0; i < 7; i++) { const a = i 
 const seed = (p, x, y, z, c) => { put(p, CYL, M(c || C.brown), x, y, z, 9, 18, 9); put(p, CYL, M(C.red), x, y + 13, z, 3, 10, 3); if (!c) { put(p, new THREE.TorusGeometry(7, 2, 8, 18), M(C.gold), x, y + 25, z, 1, 1, 1); for (let n = 0; n < 4; n++) { const a = n * Math.PI / 2 + .4; ball(p, x + Math.cos(a) * 9, y + 4, z + Math.sin(a) * 9, 4, C.brown); } } };
 const grp = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x || 0, y || 0, z || 0); p.add(g); return g; };
 
+/* Parts of the robot body. Shapes are cached, because the robot is rebuilt for every run. */
+const geo = {}, G = (k, f) => geo[k] || (geo[k] = f());
+const round = (w, h, r) => { const s = new THREE.Shape(), a = w / 2, b = h / 2; s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -Math.PI / 2, 0); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, Math.PI / 2); s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, Math.PI, 1.5 * Math.PI); return s; };
+const extrude = (s, d, v) => { const g = new THREE.ExtrudeGeometry(s, { depth: d - 2 * v, bevelEnabled: true, bevelSize: v, bevelThickness: v, bevelOffset: -v, bevelSegments: 2, curveSegments: 8 }); g.translate(0, 0, v - d / 2); return g; };
+/* Rounded block, x,z centre, y base, upright edges rounded. */
+const block = (p, x, y, z, w, h, d, r, c) => { const o = put(p, G(['b', w, h, d, r].join(), () => { const g = extrude(round(w, d, r), h, .8); g.rotateX(-Math.PI / 2); return g; }), M(c), x, y + h / 2, z, 1, 1, 1); return o; };
+/* Technic liftarm with real through holes, 8 mm apart. flat turns the holes upright. */
+function liftarm(p, a, b, c, flat) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B), n = Math.max(2, Math.round(L / 8) + 1), q = grp(p); q.position.copy(A).add(B).multiplyScalar(.5); q.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), B.sub(A).normalize());
+  const o = put(q, G('l' + n, () => { const s = round(n * 8 - .4, 7.6, 3.79); for (let i = 0; i < n; i++) { const h = new THREE.Path(); h.absarc((i - (n - 1) / 2) * 8, 0, 2.5, 0, 2 * Math.PI, true); s.holes.push(h); } return extrude(s, 7.6, .35); }), M(c), 0, 0, 0, L / (8 * n - 8), 1, 1); if (flat) o.rotation.x = Math.PI / 2; return q;
+}
+/* 56 mm wheel: rubber tyre with a flat tread and grooves, rim with six openings, axle end. Lies in the x-y plane. */
+function wheel56(p, z, r, s) {
+  const g = grp(p, 0, r, z), rr = r * .72; put(g, G('tyre' + r, () => { const t = new THREE.LatheGeometry([[rr, -6.5], [r - 3, -7], [r - .8, -5.6], [r, -3.6], [r, 3.6], [r - .8, 5.6], [r - 3, 7], [rr, 6.5], [rr, -6.5]].map(q => new THREE.Vector2(q[0], q[1])), 56); t.rotateX(Math.PI / 2); return t; }), rubber, 0, 0, 0, 1, 1, 1);
+  put(g, G('rim' + r, () => { const h = new THREE.Shape(); h.absarc(0, 0, rr + .4, 0, 2 * Math.PI, false); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, o = new THREE.Path(); o.absarc(Math.cos(a) * rr * .62, Math.sin(a) * rr * .62, rr * .2, 0, 2 * Math.PI, true); h.holes.push(o); } return extrude(h, 9, .5); }), M(0x45b5cf), 0, 0, 0, 1, 1, 1);
+  put(g, CYL, M(0x45b5cf), 0, 0, s * 4, 5.4, 7, 5.4).rotation.x = Math.PI / 2; for (const t of [0, Math.PI / 2]) put(g, G0, M(C.black), 0, 0, s * 7.4, 4.8, 1.8, 1.6).rotation.z = t; return g;
+}
+/* Angular motor: white housing, grey back, turning disc with a cross hole. The disc looks to +z times s. */
+function motor(p, x, y, z, s, w, h, d) {
+  const g = grp(p, x, y, z); const b = put(g, G(['m', w, h, d].join(), () => extrude(round(w, h, 5), d, 1)), M(0xe9ecec), 0, 0, 0, 1, 1, 1); b.position.x = w / 2 - h / 2;
+  put(g, G0, M(C.dgrey), w / 2 - h / 2, 0, -s * (d / 2 - 1.5), w * .8, h * .72, 5); put(g, CYL, M(0x45b5cf), 0, 0, s * (d / 2 + 1), h * .38, 3.4, h * .38).rotation.x = Math.PI / 2; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; put(g, CYL, HM, Math.cos(a) * h * .25, Math.sin(a) * h * .25, s * (d / 2 + 2.8), 2.2, .3, 2.2).rotation.x = Math.PI / 2; }
+  return g;
+}
+const rubber = new THREE.MeshStandardMaterial({ color: 0x0d0e0f, roughness: .85 }), steel = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .25, metalness: .55 }), lamp = new THREE.MeshBasicMaterial({ color: 0xffd84a }), ringLight = new THREE.MeshBasicMaterial({ color: 0x58d6ff });
+const gloss = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: .16, metalness: .05 });
+/* Friction pin seen from its end: a short tube in a hole. ax is the direction of the hole. */
+const pinEnd = (p, x, y, z, c, ax) => { const o = put(p, G('pin', () => new THREE.LatheGeometry([[1.3, -4.1], [2.45, -4.1], [2.45, 4.1], [1.3, 4.1], [1.3, -4.1]].map(q => new THREE.Vector2(q[0], q[1])), 14)), M(c), x, y, z, 1, 1, 1); if (ax === 'x') o.rotation.z = Math.PI / 2; else if (ax === 'z') o.rotation.x = Math.PI / 2; return o; };
+
 /* Our own stand-in for the team's keystone species: a dense little block creature. */
 function creature(g) { brick(g, 0, 0, 0, 26, 18, 30, C.purple, 1); brick(g, 0, 20, 0, 18, 10, 18, C.pink, 1); for (const s of [-1, 1]) { ball(g, s * 5, 26, 10, 3.2, C.white); ball(g, s * 5, 26, 12.6, 1.6, C.black); } }
 /* One removable leaf with its black clip and orange loop; the tip points to -z. */
@@ -278,22 +306,52 @@ window.Field = function (host, cb) {
   }
   function setRobot(r, run) {
     if (robot) S.remove(robot); robot = grp(S); const x0 = -r.axle, x1 = r.len - r.axle, mx = (x0 + x1) / 2, w = r.wid, wr = r.wheel / 2;
-    /* Low closed box: layered beams at the nose, two upright motor outputs behind it, hub at the rear, wheels inside the side walls. */
-    const MG = 0xa3246f, AZ = 0x45b5cf, h2 = w / 2, bm = (a, b, c) => beam(robot, a, b, c);
-    [[12, AZ], [20, AZ], [28, MG], [36, C.black], [44, MG], [52, C.black], [60, MG]].forEach(([y, c]) => { const e = h2 - (y < 40 ? 22 : 6); bm([x1 - 5, y, -e], [x1 - 5, y, e], c); });
+    /* Closed box like the team's robot: walls of liftarms lying flat on each other, white panels over the wheels, glossy black panels on top,
+       a purple frame round the two motor outputs, the lock bridge behind it and the hub at the rear. */
+    const MG = 0xa3246f, AZ = 0x45b5cf, WH = 0xe9ecec, BL = 0x1f4fb5, Y = C.yellow, K = C.black, h2 = w / 2, bm = (a, b, c, f) => liftarm(robot, a, b, c, f), pin = (x, y, z, c, ax) => pinEnd(robot, x, y, z, c, ax);
+    /* fx, fz: flat beam along x or z, given by its two outer ends */
+    const fx = (a, b, y, z, c) => bm([a + 3.9, y, z], [b - 3.9, y, z], c, 1), fz = (x, y, a, b, c) => bm([x, y, a + 3.9], [x, y, b - 3.9], c, 1), nx = x1 - 4.4, zo = h2 - 4.2;
+    /* nose: eight courses, colour of the middle, colour of the corners, where they meet */
+    [[8, AZ, Y, 43], [16, AZ, Y, 47], [24, K, AZ, 35], [32, MG, AZ, 43], [40, K, Y, 51], [48, MG, AZ, 35], [56, K, MG, 43], [64, MG, MG, 47]].forEach(([y, c, d, e]) => { fz(nx, y, -e, e, c); for (const s of [-1, 1]) { fz(nx, y, s > 0 ? e : -h2, s > 0 ? h2 : -e, d); } fz(nx - 8, y, -h2 + 8, h2 - 8, y === 40 ? MG : K); });
+    for (const q of [[60, -22, 22, C.red], [44, -46, -30, C.grey], [28, 30, 46, C.grey]]) { const o = bm([x1 - 3.9, q[0], q[1]], [x1 - 3.9, q[0], q[2]], q[3]); o.position.x += .4; for (const z of [q[1] + 8, q[2] - 8]) pin(x1 - 3.7, q[0], z, q[3] === C.red ? C.grey : K, 'x'); }
+    /* rear wall */
+    [[8, AZ, AZ], [16, K, AZ], [24, MG, AZ], [32, K, Y], [40, AZ, AZ], [48, K, MG], [56, AZ, AZ]].forEach(([y, c, d]) => { fz(x0 + 4.4, y, -44, 44, c); for (const s of [-1, 1]) fz(x0 + 4.4, y, s > 0 ? 44 : -h2 + 8, s > 0 ? h2 - 8 : -44, d); });
     for (const s of [-1, 1]) {
-      const z = s * (h2 - 5); [[16, C.yellow], [24, AZ], [32, C.yellow]].forEach(([y, c]) => brick(robot, x1 - 13, y - 4, s * (h2 - 13), 24, 7.6, 24, c));
-      put(robot, CYL, M(C.black), 0, wr, s * (h2 - 11), wr, 14, wr).rotation.x = Math.PI / 2; put(robot, CYL, M(AZ), 0, wr, s * (h2 - 11), wr * .55, 15.5, wr * .55).rotation.x = Math.PI / 2;
-      bm([x0 + 5, 62, z], [x1 - 14, 62, z], AZ); bm([x0 + 5, 54, z], [x1 - 14, 54, z], C.black); brick(robot, x0 + 18, 14, z, 30, 36, 7, C.white); brick(robot, x1 - 42, 18, z, 26, 32, 7, C.black);
-      brick(robot, mx, 60, s * (h2 - 24), r.len - 30, 6, 32, C.black); bm([x1 - 62, 72, s * 40], [x1 - 14, 72, s * 40], AZ); brick(robot, x1 - 20, 68, s * 40, 15, 8, 8.4, C.yellow);
-      const mt = grp(robot, x1 - 34, 48, s * 19); brick(mt, 0, 0, 0, 40, 20, 34, AZ); put(mt, CYL, M(AZ), 0, 23, 0, 11, 6, 11); (robot.mg = robot.mg || [])[s > 0 ? 1 : 0] = gear(mt, 0, 29, 0, 8.6, 5, C.black); rod(mt, [0, 26, 0], [0, 42, 0], 2.4, C.yellow);
-      brick(robot, Math.min(x1 - 14, r.sensor), 6, s * 24, 16, 18, 22, C.white); brick(robot, Math.min(x1 - 14, r.sensor), 5, s * 24, 12, 2, 16, C.black);
+      const z = s * zo, zi = s * (zo - 8);
+      wheel56(robot, s * (h2 - 11.6), wr, s); motor(robot, 0, wr, s * 38, s, 58, 30, 24);
+      /* side wall in front of the wheel: courses, with a cross block and grey connectors in the window */
+      [[8, AZ, x1 - 78], [16, MG, x1 - 46], [24, AZ, x1 - 56], [32, AZ, x1 - 30], [40, Y, x1 - 30], [48, AZ, x1 - 46]].forEach(([y, c, e]) => fx(e, x1 - 8.6, y, z, c)); fx(x1 - 70, x1 - 8.6, 32, zi, K); fx(x1 - 70, x1 - 8.6, 40, zi, K);
+      for (const x of [x1 - 48, x1 - 40]) bm([x, 32, z], [x, 40, z], MG); bm([x1 - 60, 24, z], [x1 - 60, 40, z], C.grey); bm([x1 - 72, 16, z], [x1 - 56, 16, z], C.grey); pin(x1 - 60, 32, z, K, 'z'); pin(x1 - 64, 16, z, K, 'z'); pin(x1 - 44, 36, z, K, 'z');
+      /* white panel over the wheel; the wheel stays hidden behind it */
+      const a = x0 + 9, b = x1 - 78, pm = (a + b) / 2, pw = b - a; put(robot, G('side' + pw, () => extrude(round(pw, 47, 3), 3, .7)), M(WH), pm, 28.5, s * (h2 - 1.7), 1, 1, 1); put(robot, G('sideIn' + pw, () => extrude(round(pw - 16, 32, 5), 1.2, .5)), M(0xf6f7f5), pm, 28.5, s * (h2 - .3), 1, 1, 1); for (const x of [a + 5, b - 5]) for (const y of [10, 47]) { put(robot, CYL, M(0xd9dcdb), x, y, s * (h2 - .4), 3.7, 1, 3.7).rotation.x = Math.PI / 2; pin(x, y, s * (h2 - 4), K, 'z'); }
+      fx(x0 + 8.6, x1 - 8.6, 56, z, AZ); fx(x0 + 38, x1 - 8.6, 64, z, K); fx(x0 + 9, x0 + 38, 64, z, AZ);
+      /* rear corner: grey angle standing on the panel's edge */
+      bm([x0 + 4.4, 14, z], [x0 + 4.4, 56, z], C.grey); fz(x0 + 4.4, 64, s > 0 ? 28 : -h2, s > 0 ? h2 : -28, C.grey); for (const y of [22, 38, 54]) pin(x0 + 4.4, y, z, K, 'z');
+      /* glossy top panel */
+      const ta = x0 + 9, tb = x1 - 53, tw = tb - ta, tz = s * 48.5; put(robot, G('top' + tw, () => { const g = extrude(round(tw, 36, 3), 5, 1.2); g.rotateX(Math.PI / 2); return g; }), gloss, (ta + tb) / 2, 66.5, tz, 1, 1, 1); put(robot, G('top2' + tw, () => { const g = extrude(round(tw - 18, 22, 5), 2, .9); g.rotateX(Math.PI / 2); return g; }), gloss, (ta + tb) / 2, 69.4, tz, 1, 1, 1);
+      for (const x of [ta + 5, tb - 5]) for (const q of [-13, 13]) { put(robot, CYL, gloss, x, 69.4, tz + q, 3.8, 2, 3.8); pin(x, 66.6, tz + q, K); }
+      fx(x1 - 53, x1 - 8.6, 64, s * 62.5, MG); fx(x1 - 53, x1 - 8.6, 64, s * 54.5, K); fx(x1 - 53, x1 - 8.6, 56, s * 54.5, K);
+      /* beside the motor frame: black, blue, yellow post in front, blue beam running back to the bridge */
+      fx(x1 - 30, x1 - 5, 72, s * 54.5, AZ); fx(x1 - 30, x1 - 5, 79.8, s * 57, Y); fx(x1 - 76, x1 - 30, 72, s * 54.5, AZ); for (const x of [x1 - 25.5, x1 - 9.5]) pin(x, 79.9, s * 57, x < x1 - 20 ? BL : K); for (const x of [x1 - 42, x1 - 58]) pin(x, 72, s * 54.5, BL); for (const x of [x1 - 16, x1 - 32]) pin(x, 64.2, z, BL); pin(x0 + 20, 64.2, z, BL); pin(nx, 64, s * 62, BL);
+      /* ball caster: housing, steel ball */
+      block(robot, x0 + 22, 13, s * 30, 24, 30, 24, 4, C.dgrey); put(robot, CYL, M(C.grey), x0 + 22, 12, s * 30, 10.5, 5, 10.5); put(robot, SPH, steel, x0 + 22, 8.5, s * 30, 8.2, 8.2, 8.2);
+      /* attachment motor, standing: its disc looks up and carries the gear */
+      const mt = grp(robot, x1 - 34, 48, s * 19); block(mt, 0, 0, 0, 40, 20, 33, 5, WH); block(mt, 0, -14, 0, 34, 15, 27, 4, C.dgrey); put(mt, CYL, M(AZ), 0, 21.5, 0, 14, 4, 14); for (let i = 0; i < 4; i++) { const q = Math.PI / 4 + i * Math.PI / 2; put(mt, CYL, HM, Math.cos(q) * 11, 23.6, Math.sin(q) * 11, 2, .3, 2); } put(mt, CYL, M(K), 0, 24.5, 0, 5, 3, 5); (robot.mg = robot.mg || [])[s > 0 ? 1 : 0] = gear(mt, 0, 29, 0, 8.6, 5, K); rod(mt, [0, 26, 0], [0, 42, 0], 2.4, Y);
+      /* colour sensor: white housing, black face with a light ring, looking down */
+      const sx = Math.min(x1 - 14, r.sensor); block(robot, sx, 9, s * 24, 24, 16, 23, 3, WH); block(robot, sx, 6.6, s * 24, 20, 3, 19, 3, K); put(robot, CYL, M(WH), sx, 6.4, s * 24, 6, .8, 6); put(robot, CYL, HM, sx, 6.1, s * 24, 3.2, .8, 3.2);
+      fx(x1 - 62, x1 - 9, 72, s * 45.5, MG); for (const x of [x1 - 50, x1 - 18]) pin(x, 72, s * 45.5, K);
+      /* bridge posts */
+      for (const x of [x1 - 64, x1 - 72]) { brick(robot, x, 68, s * 46, 7.6, 21, 7.6, x < x1 - 70 ? AZ : K); } for (const q of [14, 46]) { pin(x1 - 64, 93, s * q, BL); pin(x1 - 72, 93, s * q, BL); }
     }
-    brick(robot, mx - 6, 12, 0, r.len - 44, 46, w - 56, C.dgrey); bm([x0 + 5, 30, -h2 + 14], [x0 + 5, 30, h2 - 14], AZ); bm([x0 + 5, 46, -h2 + 14], [x0 + 5, 46, h2 - 14], MG);
-    bm([x1 - 10, 72, -34], [x1 - 10, 72, 34], MG); bm([x1 - 64, 76, -46], [x1 - 64, 76, 46], MG); bm([x1 - 64, 93, -46], [x1 - 64, 93, 46], AZ); for (const z of [-46, 46]) brick(robot, x1 - 64, 80, z, 7.6, 9, 7.6, C.black);
+    for (const x of [x1 - 5, x1 - 59]) fz(x, 72, -49.4, 49.4, MG); for (const q of [-7, 7]) { pin(x1 - 5, 72.5, q, BL); } for (const y of [30, 50]) for (const z of [-12, -4, 4, 12]) bm([x0 + 12, y, z], [x1 - 58, y, z], C.dgrey, 1); bm([mx, 12, -44], [mx, 12, 44], C.dgrey, 1);
+    fz(x1 - 64, 77, -50, 50, MG); fz(x1 - 64, 93, -50, 50, AZ); fz(x1 - 72, 77, -50, 50, AZ); fz(x1 - 72, 93, -50, 50, MG);
     /* Lock: a bar that slides through the gap between the pink and the blue strip in front of the hub, over the attachment's frame. */
-    const lk = robot.lock = grp(robot, x1 - 72, 84.5, 0); beam(lk, [0, 0, 0], [40, 0, 0], C.yellow, 8); for (const z of [-7, 7]) brick(lk, -1, -3.8, z, 8, 7.6, 7, C.black);
-    const hub = grp(robot, x0 + 50, 62, 0); brick(hub, 0, 0, 0, 88, 10, 56, C.yellow); brick(hub, 0, 9, 0, 88, 21, 56, C.white); inst(hub, HOLE, M(C.purple), [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => [-14 + (i % 3) * 9, 30.6, -9 + ((i / 3) | 0) * 9]), [-Math.PI / 2, 0]);
+    const lk = robot.lock = grp(robot, x1 - 72, 84.9, 0); liftarm(lk, [0, 0, 0], [40, 0, 0], Y, 1); for (const z of [-7, 7]) brick(lk, -1, -3.8, z, 8, 7.6, 7, K);
+    /* Hub 88 x 56 x 32: battery half, white half, 5 x 5 lights, centre button with ring, side buttons, three ports a side. */
+    const hub = grp(robot, x0 + 50, 60, 0); block(hub, 0, 0, 0, 88, 11, 56, 4, C.yellow); block(hub, 0, 11.4, 0, 88, 20.6, 56, 4, 0xf4f5f3); block(hub, 0, 10.6, 0, 87, 1.4, 55, 4, C.dgrey);
+    block(hub, 13, 31.6, 0, 36, .9, 36, 3, 0xe4e6e4); for (let i = 0; i < 25; i++) { const x = 13 + ((i / 5 | 0) - 2) * 6.6, z = (i % 5 - 2) * 6.6, on = [6, 8, 11, 13, 15, 19, 21, 22, 23].includes(i); put(hub, G0, on ? lamp : M(0xf7f7f4), x, 32.8, z, 4.6, .5, 4.6); }
+    put(hub, CYL, ringLight, -21, 32, 0, 9, 1.2, 9); put(hub, CYL, M(0xf4f5f3), -21, 32.4, 0, 7, 1.6, 7); for (const z of [-17, 17]) block(hub, -21, 31.4, z, 9, 1.6, 8, 2, C.dgrey); put(hub, CYL, M(C.blue), 36, 32, 20, 2.6, 1, 2.6); brick(hub, -44, 16, 0, 1, 4, 10, C.black);
+    for (const s of [-1, 1]) [-26, 0, 26].forEach(x => brick(hub, x, 14, s * 27.7, 15, 9, 1.4, C.black));
     robot.userData.front = x1 - 4; robot.userData.rear = x0 + 4; robot.arms = []; robot.seeds = []; robot.leaves = [];
     const tool = (k, s) => { if (!k || k === 'none') return; const a = grp(robot, s > 0 ? x1 - 4 : x0 + 4, 44, 0), L = run.reach + 4, e = s * L; for (const z of [-22, 22]) beam(a, [0, 0, z], [e - s * 8, k === 'push' ? -22 : -26, z], C.dgrey); if (k === 'ell') { a.clear(); for (const z of [12, 62]) beam(a, [0, -18, z > 40 ? 40 : 4], [e - 8, -26, z], C.dgrey); beam(a, [e - 4, -26, 12], [e - 4, -26, 108], C.blue, 9); beam(a, [e - 4, -34, 12], [e - 4, -34, 108], C.blue, 9); beam(a, [e, -26, 108], [e + 44, -26, 108], C.blue, 9); beam(a, [e, -34, 108], [e + 44, -34, 108], C.blue, 9); } else if (k === 'press') { a.clear(); beam(a, [0, 0, 70], [0, 40, 70], C.dgrey); beam(a, [0, 0, 20], [0, 0, 70], C.dgrey); beam(a, [0, 40, 70], [e, 40, 70], C.white, 9); brick(a, e - 2, 18, 70, 18, 18, 26, C.purple); } else if (k === 'fork') { a.clear(); robot.slots = []; robot.fold = []; for (const z of [-24, 24]) { beam(a, [0, -10, z], [0, 52, z], C.dgrey); beam(a, [0, 52, z], [e - 40, 52, z], C.dgrey); } beam(a, [e - 40, 52, -66], [e - 40, 52, 66], C.yellow); [-44, 0, 46].forEach((z, n) => { const f = grp(a, 0, 0, z), x = e + (n === 1 ? 22 : 6); beam(f, [e - 40, 52, 0], [x, 52, 0], C.yellow); beam(f, [x, 52, 0], [x + 5, 64, 0], C.yellow); const q = grp(f, x + 8, -37, 0); q.rotation.y = -Math.PI / 2; leafTop(q); q.visible = false; robot.leaves.push(q); robot.slots.push(f); const u = beam(a, [e - 40, 52, z], [e - 40, 100, z], C.red); u.visible = false; robot.fold.push(u); }); } else if (k === 'combo') { a.clear(); beam(a, [4, -20, -26], [4, -20, 26], C.dgrey); for (const z of [-26, 26]) beam(a, [4, -26, z], [4, 104, z], C.dgrey); /* lift in the middle; the elbow (fork + cage) and the outer stick hang on the two axles, see the common frame */
         const l = grp(a); beam(l, [10, 8, -26], [10, 8, 26], C.yellow); beam(l, [10, 22, -26], [10, 22, 26], C.yellow); for (const z of [-18, 18]) beam(l, [10, 8, z], [e + 8, 8, z], C.yellow); a.userData.lift = l; } else if (k === 'ringfork') { a.clear(); beam(a, [0, -8, 30], [0, -8, 97], C.dgrey); beam(a, [0, -8, 97], [e - 72, -14, 97], C.dgrey); beam(a, [e - 72, -14, 72], [e - 72, -14, 122], C.yellow); for (const z of [75, 119]) { beam(a, [e - 72, -14, z], [e + 2, -14, z], C.yellow); beam(a, [e + 2, -14, z], [e + 6, -5, z], C.yellow); } }
