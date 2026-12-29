@@ -53,6 +53,13 @@ function motor(p, x, y, z, s, w, h, d) {
   put(g, G0, M(C.dgrey), w / 2 - h / 2, 0, -s * (d / 2 - 1.5), w * .8, h * .72, 5); put(g, CYL, M(0x45b5cf), 0, 0, s * (d / 2 + 1), h * .38, 3.4, h * .38).rotation.x = Math.PI / 2; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2; put(g, CYL, HM, Math.cos(a) * h * .25, Math.sin(a) * h * .25, s * (d / 2 + 2.8), 2.2, .3, 2.2).rotation.x = Math.PI / 2; }
   return g;
 }
+/* Large angular motor lying flat: the turning disc looks up (+y) at x = 0, the housing reaches from x = 20 back to -back. White front, blue rear. */
+function largeMotor(p, x, y, z, back) {
+  const g = grp(p, x, y, z), W = 0xe9ecec, A = 0x54b4c6, T = 24.4, ring = (a, b, c, col, side) => { const q = grp(g, a, b, c); if (side) q.rotation.x = Math.PI / 2; put(q, G('ringM', () => { const t = new THREE.TorusGeometry(3, .7, 8, 20); t.rotateX(Math.PI / 2); return t; }), M(col), 0, 0, 0, 1, 1, 1); put(q, CYL, HM, 0, 0, 0, 2.4, .4, 2.4); };
+  block(g, 4, -T / 2, 0, 32, T, 38, 3, W); block(g, (-12 - back + 9) / 2, -T / 2, 0, back - 21, T, 38, 2, A); block(g, -back + 10, -T / 2, 0, 20, 6.4, 38, 3, A); block(g, -back + 10, T / 2 - 6.4, 0, 20, 6.4, 38, 3, A); block(g, -back + 9, -6, 0, 14, 12, 31, 2, 0x4aa6b8);
+  for (const s of [-1, 1]) { for (const c of [-15, 15]) { ring(15, s * T / 2, c, W); for (const a of [6, 20]) ring(-back + a, s * T / 2, c, A); block(g, -back + 13, s > 0 ? T / 2 - .4 : -T / 2 - .6, c, 9, 1, 3.4, 1, A); } for (const [a, b, col] of [[15, 0, W], [-back + 6, 9, A], [-back + 6, -9, A], [-back + 20, 9, A], [-back + 20, -9, A]]) ring(a, b, s * 19, col, 1); }
+  return g;
+}
 const rubber = new THREE.MeshStandardMaterial({ color: 0x0d0e0f, roughness: .85 }), steel = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: .25, metalness: .55 }), lamp = new THREE.MeshBasicMaterial({ color: 0xffd84a }), ringLight = new THREE.MeshBasicMaterial({ color: 0x58d6ff });
 const gloss = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: .16, metalness: .05 });
 /* Friction pin seen from its end: a short tube in a hole. ax is the direction of the hole. */
@@ -312,9 +319,9 @@ window.Field = function (host, cb) {
     /* fx, fz: flat beam along x or z, given by its two outer ends */
     const fx = (a, b, y, z, c) => bm([a + 3.9, y, z], [b - 3.9, y, z], c, 1), fz = (x, y, a, b, c) => bm([x, y, a + 3.9], [x, y, b - 3.9], c, 1), nx = x1 - 4.4, zo = h2 - 4.2;
     /* Body of the robot for the 3D page, course by course after the public picture of the BB robot.
-       The underside, the wheels and the size (21 x 21 holes) follow a view of the base from below. The upper rear wall and most of the inside are our guess.
+       The underside, the wheels and the size (21 x 21 holes) follow a view of the base from below. The rear wall, the hub, the motors and the inside follow views of the base from behind and with parts taken off; hidden joints are simplified.
        Courses are counted downwards from the frame round the motors (0); the ones above it are negative. r.lift raises the frame to its true height (3D page); without it the courses sit a little closer and the motors stay at the height the attachments were made for. */
-    const LIFT = r.lift || 0, YN = n => 72 + LIFT - n * (LIFT ? 7.6 : 6.8), HY = YN(-2) - 38, /* foot of the hub: its top stays just under the latch, which slides back over it */ SY = r.wid / 2, ZF = 48.3, ZW = 56.6, tagAs = w => robot.children.forEach(o => { if (!o.userData.w) o.userData.w = w; });
+    const LIFT = r.lift || 0, YN = n => 72 + LIFT - n * (LIFT ? 7.6 : 6.8), HY = YN(2) - 17, /* foot of the hub: it stands on two grey supports, its top stays under the latch, which slides back over it */ SY = r.wid / 2, ZF = 48.3, ZW = 56.6, tagAs = w => robot.children.forEach(o => { if (!o.userData.w) o.userData.w = w; });
     const one = (x, n, z, c, k) => block(robot, x, YN(n) - 3.8, z, 7.6, 7.6 * (k || 1), 7.6, 3.6, c), face = (y, a, b, c) => { const o = bm([x1 - 3.9, y, a + 3.9], [x1 - 3.9, y, b - 3.9], c); o.position.x += .5; return o; };
     const FZ = (x, n, a, b, c) => fz(x, YN(n), a, b, c), FX = (a, b, n, z, c) => fx(a, b, YN(n), z, c), both = f => { for (const s of [-1, 1]) f(s, (x, n, a, b, c) => s > 0 ? FZ(x, n, a, b, c) : FZ(x, n, -b, -a, c)); };
     const cross = (p, x, y, z, h, c) => { put(p, G0, M(c), x, y, z, 4.7, h, 1.8); put(p, G0, M(c), x, y, z, 1.8, h, 4.7); };
@@ -330,38 +337,40 @@ window.Field = function (host, cb) {
     face(YN(3), -24, 24, C.red); for (let n = 2; n < 11; n++) FZ(nx - 8, n, -SY + 9, SY - 9, K);
     tagAs('nose');
 
-    /* ---- rear wall (guess) ---- */
-    [[3, AZ, C.grey], [4, K, AZ], [5, MG, AZ], [6, K, AZ], [7, AZ, Y], [8, AZ, AZ], [9, K, AZ], [10, MG, C.grey]].forEach(([n, c, d]) => { FZ(x0 + 4.4, n, -44, 44, c); both((s, B) => B(x0 + 4.4, n, 44, SY - 8, d)); });
-    both((s, B) => { bm([x0 + 4.4, 8, s * (SY - 4.2)], [x0 + 4.4, YN(2) - 8, s * (SY - 4.2)], C.grey); B(x0 + 4.4, 2, 36, SY, C.grey); for (const y of [16, 32, 48]) pin(x0 + 4.4, y, s * (SY - 4), K, 'z'); });
+    /* ---- rear wall: three open frames side by side, 5 + 11 + 5 holes wide and 7 high ---- */
+    { const xr = x0 + 4.4, yt = YN(4), yb = YN(10), frame = (a, b, c) => { FZ(xr, 4, a, b, c); FZ(xr, 10, a, b, c); for (const q of [a + 3.9, b - 3.9]) bm([xr, yb + 7.8, q], [xr, yt - 7.8, q], c, 1); };
+      frame(-43.8, 43.8, MG); for (const q of [-39.9, 39.9]) for (const n of [5, 7, 9]) pin(xr - .3, YN(n), q, K, 'x'); for (const q of [-16, 16]) pin(xr, yt + .3, q, K);
+      for (const s of [-1, 1]) { frame(s > 0 ? 44.2 : -SY, s > 0 ? SY : -44.2, C.grey); for (const n of [5, 7, 9]) for (const q of [48.1, SY - 3.9]) pin(xr - .3, YN(n), s * q, K, 'x'); bm([x0 + 12.6, yt, s * 9], [x0 + 12.6, yt, s * 54], AZ); } }
     tagAs('back');
 
     for (const s of [-1, 1]) {
       const z = s * (SY - 4.2), zi = s * (SY - 12.2), xf = x1 - 8.6;
       /* ---- side wall: two black courses, a long blue one, then the stepped front part and the white panel ---- */
-      FX(x0 + 32, xf, 3, z, K); FX(x0 + 32, xf, 4, z, K); FX(x0 + 8.6, x0 + 32, 3, z, AZ); FX(x0 + 8.6, x0 + 32, 4, z, AZ); FX(x0 + 8.6, xf, 5, z, AZ);
+      FX(x0 + 48.6, xf, 3, z, K); FX(x0 + 48.6, xf, 4, z, K); FX(x0 + 8.6, x0 + 48.4, 4, z, AZ); FZ(x0 + 12.6, 4, s > 0 ? 60.4 : -SY + 8, s > 0 ? SY - 8 : -60.4, AZ); for (const x of [28.4, 44.4]) pin(x0 + x, YN(4) + .3, z, BL); pin(x0 + 52.6, YN(3) + .3, z, BL); FX(x0 + 8.6, xf, 5, z, AZ);
       FX(x1 - 32, xf, 6, z, Y); FX(x1 - 40, xf, 7, z, AZ); FX(x1 - 40, xf, 8, z, AZ); FX(x1 - 56, xf, 9, z, MG); FX(x1 - 78, xf, 10, z, AZ); for (const n of [6, 7, 8]) FX(x1 - 64, xf, n, zi, K);
       block(robot, x1 - 52, YN(8) - 3.8, z, 17, 23, 7, 3, MG); for (const x of [-5, 5]) for (const y of [YN(6), YN(8)]) { const o = put(robot, G('ring', () => new THREE.TorusGeometry(2.9, .8, 8, 18)), M(MG), x1 - 52 + x, y, z + s * 3.6, 1, 1, 1); put(robot, CYL, HM, x1 - 52 + x, y, z + s * 3.3, 2.4, .6, 2.4).rotation.x = Math.PI / 2; } pin(x1 - 52, YN(7), z, K, 'z');
       bm([x1 - 68, YN(8), z], [x1 - 68, YN(6), z], C.grey); bm([x1 - 69.5, YN(9), z], [x1 - 60, YN(9), z], C.grey); pin(x1 - 68, YN(6), z, K, 'z'); pin(x1 - 60, YN(9), z, K, 'z');
       const a = x0 + 9, b = x1 - 74.5, pm = (a + b) / 2, pw = b - a, ph = YN(5) - 5.6, sd = s * (SY - 2);
       put(robot, G('wp' + pw, () => { const q = round(pw, ph, 2.5); for (const x of [-1, 1]) for (const y of [-1, 1]) { const h = new THREE.Path(); h.absarc(x * (pw / 2 - 4.6), y * (ph / 2 - 4.6), 2.6, 0, 2 * Math.PI, true); q.holes.push(h); } return extrude(q, 3.6, .5); }), M(WH), pm, 1.6 + ph / 2, sd, 1, 1, 1);
-      put(robot, G('wi' + pw, () => extrude(round(pw - 22, ph - 3, 2), 1.4, .6)), M(WH), pm, 1.6 + ph / 2, s * (SY - .4), 1, 1, 1); for (const x of [-1, 1]) for (const y of [-1, 1]) { const px = pm + x * (pw / 2 - 4.6), py = 1.6 + ph / 2 + y * (ph / 2 - 4.6); put(robot, G('ringW', () => new THREE.TorusGeometry(3.2, .7, 8, 20)), M(WH), px, py, s * (SY - .4), 1, 1, 1); if (y < 0) pin(px, py, s * (SY - 4), K, 'z'); }
+      for (const q of [-1, 1]) for (const [e, c] of [[0, 0xa9adaf], [.25, WH]]) put(robot, G0, M(c), pm, 1.6 + ph / 2 + q * ph * .2, s * (SY - .3 + e), pw - 26 - e * 6, 3.6 - e * 5, .5); for (const x of [-1, 1]) for (const y of [-1, 1]) { const px = pm + x * (pw / 2 - 4.6), py = 1.6 + ph / 2 + y * (ph / 2 - 4.6); put(robot, G('ringW', () => new THREE.TorusGeometry(3.2, .7, 8, 20)), M(WH), px, py, s * (SY - .4), 1, 1, 1); if (y < 0) pin(px, py, s * (SY - 4), K, 'z'); }
       tagAs(s > 0 ? 'right' : 'left');
       { /* big front wheel, drawn 58 mm like the picture, wide tyre */
         const g = grp(robot, 0, wr, s * 56), q = 14, black = c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, envMapIntensity: .35 }), block6 = black(0x1c1d1f), groove = black(0x050505); put(g, G('wt', () => { const t = new THREE.LatheGeometry([[19.5, -q], [wr - 3.5, -q], [wr - 1.4, -q + 2.6], [wr - 1.4, q - 2.6], [wr - 3.5, q], [19.5, q], [19.5, -q]].map(v => new THREE.Vector2(...v)), 56); t.rotateX(Math.PI / 2); return t; }), groove, 0, 0, 0, 1, 1, 1);
         const tr = G('tread', () => { const o = new THREE.CylinderGeometry(2.7, 3, 2, 6).toNonIndexed(), m = new THREE.Matrix4(), P = [], n0 = o.attributes.position.count; o.translate(0, wr - .95, 0); for (let j = 0; j < 5; j++) for (let i = 0; i < 28; i++) { const q = o.clone(); q.applyMatrix4(m.makeRotationZ((i + (j % 2) / 2) * Math.PI / 14)); q.translate(0, 0, (j - 2) * 5.5); for (let k = 0; k < n0 * 3; k++) P.push(q.attributes.position.array[k]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g; }); put(g, tr, block6, 0, 0, 0, 1, 1, 1);
-        put(g, G('wrim', () => { const o = new THREE.Shape(); o.absarc(0, 0, 19.8, 0, 2 * Math.PI, false); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, k = new THREE.Path(); k.absarc(Math.cos(a) * 12.6, Math.sin(a) * 12.6, 4, 0, 2 * Math.PI, true); o.holes.push(k); } return extrude(o, 14, .5); }), M(C.grey), 0, 0, 0, 1, 1, 1); put(g, CYL, M(AZ), 0, 0, -s * 10, 12, 6, 12).rotation.x = Math.PI / 2; put(g, CYL, M(K), 0, 0, s * 8.5, 3, 4, 3).rotation.x = Math.PI / 2; } tagAs(s > 0 ? 'wr' : 'wl');
+        put(g, G('wrim', () => { const o = new THREE.Shape(); o.absarc(0, 0, 19.8, 0, 2 * Math.PI, false); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, k = new THREE.Path(); k.absarc(Math.cos(a) * 12.6, Math.sin(a) * 12.6, 4, 0, 2 * Math.PI, true); o.holes.push(k); } return extrude(o, 14, .5); }), M(WH), 0, 0, 0, 1, 1, 1); put(g, CYL, M(C.grey), 0, 0, s * 10, 3, 14, 3).rotation.x = Math.PI / 2; } tagAs(s > 0 ? 'wr' : 'wl');
 
-      /* ---- glossy black covers, with a raised plate and pins; blue corner behind them ---- */
-      const ta = x0 + 30, tb = xf, tw = tb - ta, plate = (w, d, h, x, y, zz, e) => put(robot, G(['pl', w, d, h].join(), () => { const g = extrude(round(w, d, 2.5), h, e || .8); g.rotateX(Math.PI / 2); return g; }), gloss, x, y, zz, 1, 1, 1);
-      plate(tw, 47, 5, (ta + tb) / 2, YN(3) + 1.5, s * 51.6); plate(tw - 34, 20, 4.6, (ta + tb) / 2 - 12, YN(3) + 5, s * (SY - 24), 1.1); plate(tw - 50, 12, 1.4, (ta + tb) / 2 - 12, YN(3) + 7.8, s * (SY - 24), .5); plate(tw, 5, 5.2, (ta + tb) / 2, YN(3) + 3.6, s * 33);
-      for (const x of [ta + 9, ta + 30, tb - 30]) { put(robot, CYL, gloss, x, YN(3) + 5.4, s * (SY - 12.4), 3.9, 4.6, 3.9); pin(x, YN(3) + 3.8, s * (SY - 12.4), K); }
-      FX(x0 + 8.6, x0 + 32, 2, z, AZ); FX(x0 + 8.6, x0 + 32, 2, s * 40.5, AZ); FZ(x0 + 12.6, 2, s > 0 ? 44.4 : -SY + 8, s > 0 ? SY - 8 : -44.4, AZ); pin(x0 + 20.6, YN(2) + .3, z, BL); pin(x0 + 28.4, YN(2) + .3, z, K);
+      /* ---- beside the hub: two long black beams, 15 holes; outside them a glossy black panel over the wheel, 11 holes long ---- */
+      const plate = (w, d, h, x, y, zz, e) => put(robot, G(['pl', w, d, h].join(), () => { const g = extrude(round(w, d, 2.5), h, e || .8); g.rotateX(Math.PI / 2); return g; }), gloss, x, y, zz, 1, 1, 1);
+      for (const q of [48.2, 56]) bm([x1 - 136.1, YN(2), s * q], [x1 - 23.9, YN(2), s * q], K);
+      bm([x1 - 92.1, YN(2), z], [x1 - 12.5, YN(2), z], K); plate(87, 23.4, 4.6, x1 - 52.2, YN(2) + 1.7, s * 72, .8); plate(58, 7, 1.2, x1 - 52.2, YN(2) + 4.4, s * 70, .4);
+      for (const x of [x1 - 90, x1 - 74, x1 - 14]) for (const q of [64, SY - 4.4]) { if (x === x1 - 74 && q === 64) continue; put(robot, G('ringP', () => { const t = new THREE.TorusGeometry(3, .7, 8, 20); t.rotateX(Math.PI / 2); return t; }), gloss, x, YN(2) + 4.2, s * q, 1, 1, 1); pin(x, YN(2) + .4, s * q, K); }
       tagAs('top');
 
       /* ---- beside the frame: yellow on blue on black in front, blue beams running back to the bridge ---- */
       FX(x1 - 25, x1 - .6, -1, s * ZW, Y); FX(x1 - 25, x1 - .6, 0, s * ZW, AZ); one(x1 - 4.4, 1, s * ZW, K); FX(x1 - 66, x1 - 25, -1, s * ZW, AZ); FX(x1 - 66, x1 - 25, 0, s * ZW, AZ); FX(x1 - 66, x1 - 8.6, 1, s * ZW, K);
       pin(x1 - 20.8, YN(-1) + .3, s * ZW, BL); pin(x1 - 4.6, YN(-1) + .3, s * ZW, K); for (const x of [x1 - 37, x1 - 53]) pin(x, YN(-1) + .3, s * ZW, BL);
-      /* frame: side beams */
+      /* frame: side beams, and the longer ones under it that reach back to the hub */
+      FX(x1 - 82, x1 - 17, 1, s * 48, MG);
       FX(x1 - 55, x1 - 8.4, 0, s * (ZF - 3.9), MG);
       /* bridge: blue wall, magenta halves with the gap for the latch, blue and magenta beam on top */
       FZ(x1 - 67.4, -1, s > 0 ? 17 : -51, s > 0 ? 51 : -17, AZ); for (const x of [x1 - 67.4, x1 - 75.4]) FZ(x, -2, s > 0 ? 14 : -52, s > 0 ? 52 : -14, MG); one(x1 - 75.4, -1, s * 40, AZ);
@@ -370,14 +379,15 @@ window.Field = function (host, cb) {
       for (const [x, y] of [[x1 - 4.4, 0], [x1 - 59, 0]]) { cross(robot, x, YN(0) + 8, s * 8, 9, BL); put(robot, CYL, M(BL), x, YN(0) + 4.2, s * 8, 3.4, 1.4, 3.4); }
       tagAs('bridge');
 
-      /* ---- inside: drive motor, caster, attachment motor, colour sensor ---- */
-      motor(robot, 0, wr, s * 24, s, 56, 30, 24).rotation.z = Math.PI; fx(-17, 38, 9, s * 40, AZ); for (const x of [-5, 27, 35]) pin(x - .9, 9, s * 40, BL);
+      /* ---- inside: drive motor on its edge, attachment motor lying flat above it, grey support of the hub, caster, colour sensor ---- */
+      { const g = largeMotor(robot, 0, wr, s * 32.4, 64); g.rotation.x = s * Math.PI / 2; put(g, CYL, M(AZ), 0, 14.6, 0, 13.6, 5, 13.6); }
+      for (const x of [x0 + 24, x0 + 52]) bm([x, 15.6, s * 40], [x, HY - 4, s * 40], C.grey, 1); bm([x0 + 24, HY - 4, s * 40], [x0 + 52, HY - 4, s * 40], C.grey); bm([x0 + 13, 15.6, s * 32], [x0 + 62, 15.6, s * 32], AZ); bm([x0 + 13, 15.6, s * 47.6], [x0 + 86, 15.6, s * 47.6], K); for (const x of [x0 + 13, x0 + 61]) pin(x, 15.6, s * 47.9, BL, 'z');
+      block(robot, Math.min(x1 - 18, r.sensor), 9, s * 31, 8, 17, 7, 1.5, C.red); fx(-17, 38, 6, s * 40, AZ); for (const x of [-5, 27, 35]) pin(x - .9, 6, s * 40, BL);
       /* underside, from the outside to the middle: magenta skirt with its box, black and white beam, blue panel */
       fx(x0 + 9, x0 + 90, 8, s * 70.6, MG); block(robot, x0 + 59.5, 5, s * 58.5, 39, 14, 15, 2, MG); fx(x0 + 9, x0 + 79, 8, s * 47.4, K); block(robot, x0 + 52, 4.5, s * 39, 86, 8, 8, 2, WH); for (let n = 0; n < 5; n++) { const o = put(robot, CYL, M(C.dgrey), x0 + 20 + n * 16, 4, s * 39, 2.7, .6, 2.7); o.castShadow = false; }
-      block(robot, x0 + 59, 13, s * 30, 86, 3, 12, 1.5, AZ);
       /* small rear wheel: two white discs between yellow bushes on a cross axle */
       { const g = grp(robot, x0 + 28, 8.4, s * 58); for (const q of [-3.6, 3.6]) { put(g, CYL, M(WH), 0, 0, q, 8.3, 3.4, 8.3).rotation.x = Math.PI / 2; } put(g, CYL, M(WH), 0, 0, 0, 5.4, 6, 5.4).rotation.x = Math.PI / 2; for (const q of [-7.4, 7.4]) put(g, CYL, M(Y), 0, 0, q, 3.7, 3.6, 3.7).rotation.x = Math.PI / 2; put(g, CYL, M(K), 0, 0, 0, 2, 22, 2).rotation.x = Math.PI / 2; }
-      const mt = grp(robot, x1 - 34, 48 + LIFT, s * 19); block(mt, 0, 0, 0, 44, 19, 30, 5, WH); block(mt, 0, -14, 0, 36, 15, 26, 4, C.dgrey); for (const x of [-17, 17]) for (const q of [-11, 11]) { put(mt, G('ringM', () => { const t = new THREE.TorusGeometry(3, .7, 8, 20); t.rotateX(Math.PI / 2); return t; }), M(WH), x, 19.1, q, 1, 1, 1); put(mt, CYL, M(C.grey), x, 18.9, q, 2.4, .5, 2.4); }
+      const mt = grp(robot, x1 - 39.3, 48 + LIFT, s * 24); mt.userData.w = 'am'; largeMotor(mt, 0, 6.8, 0, 53);
       put(mt, G('disc', () => { const q = new THREE.Shape(); q.absarc(0, 0, 13.6, 0, 2 * Math.PI, false); for (let i = 0; i < 4; i++) { const w = i * Math.PI / 2 + .5, h = new THREE.Path(); h.absarc(Math.cos(w) * 10, Math.sin(w) * 10, 2.4, 0, 2 * Math.PI, true); q.holes.push(h); } const g = extrude(q, 6, .7); g.rotateX(Math.PI / 2); return g; }), M(AZ), 0, 21.4, 0, 1, 1, 1);
       const mg = grp(mt, 0, 28.6, 0); (robot.mg = robot.mg || [])[s > 0 ? 1 : 0] = mg; put(mg, CYL, M(K), 0, 0, 0, 6, 7, 6); for (let i = 0; i < 12; i++) { const w = i * Math.PI / 6, t = put(mg, G('tooth', () => { const g = extrude(round(3.6, 7.4, 1.6), 2.7, .6); return g; }), M(K), Math.cos(w) * 7.2, 0, Math.sin(w) * 7.2, 1, 1, 1); t.rotation.y = -w; } cross(mg, 0, 7.4, 0, 12, Y);
       const sx = Math.min(x1 - 18, r.sensor); block(robot, sx, 9, s * 15.4, 20, 16, 22, 3, WH); block(robot, sx, 7, s * 15.4, 16, 3, 16, 3, K); put(robot, CYL, M(WH), sx, 6.8, s * 15.4, 5.6, .8, 5.6); put(robot, CYL, M(C.grey), sx, 6.4, s * 15.4, 3.6, .8, 3.6);
@@ -390,25 +400,25 @@ window.Field = function (host, cb) {
     const lk = robot.lock = grp(robot, x1 - 72, YN(-2) - .6, 0); liftarm(lk, [-9, 0, 0], [22, 0, 0], AZ, 1); rod(lk, [24, 0, -12], [24, 0, 12], 4.1, K); rod(lk, [24, 0, -4], [24, 0, 4], 4.6, AZ); for (const q of [-12, 12]) { const o = pinEnd(lk, 24, 0, q - Math.sign(q) * 3.8, BL, 'z'); }
     brick(lk, -13, -3, 0, 7.6, 14, 7.6, Y); for (const [a, b, c] of [[-12, -4, Y], [-4, 4, AZ], [4, 12, Y]]) rod(lk, [-13, 14, a], [-13, 14, b], 4.1, c); for (const q of [-8.2, 8.2]) pinEnd(lk, -13, 14, q, BL, 'z');
     tagAs('bridge');
-    for (const y of [28, HY - 12]) for (const z of [-12, -4, 4, 12]) bm([x0 + 12, y, z], [y < 30 ? -50 : x1 - 58, y, z], y > 30 && Math.abs(z) > 8 ? K : C.dgrey, 1); fz(x0 + 14, 8, -32, 32, C.dgrey); block(robot, x0 + 36, 6, 0, 15, 10, 38, 2, Y); fz(x0 + 47, 9, -28, 28, K); block(robot, 27, 9, 0, 14, 8, 7, 1, Y);
+    /* rear end of the floor: an open black frame, 7 x 5 holes, on a black cross beam; yellow spacer between the sensors; magenta cross beam and plate in front of the motors */
+    for (const x of [x0 + 12.4, x0 + 44.4]) fz(x, 15.6, -28, 28, K); for (const z of [-24, 24]) fx(x0 + 16.4, x0 + 40.4, 15.6, z, K); fz(x0 + 14, 8, -34, 34, K); block(robot, 27, 9, 0, 14, 8, 7, 1, Y); bm([x1 - 20.4, 29.6, -40], [x1 - 20.4, 29.6, 40], MG);
+    { const px = x1 - 17.4; block(robot, px, 34, 0, 4.4, 34 + LIFT, 23, 1.5, MG); for (const [y, z] of [[42, 0], [50, -8], [50, 0], [50, 8], [58, 0]]) { const q = grp(robot, px + 2.3, y, z); q.rotation.z = Math.PI / 2; put(q, G('ringM', () => 0), M(MG), 0, 0, 0, 1, 1, 1); put(q, CYL, HM, 0, 0, 0, 2.4, .4, 2.4); } }
     /* magenta frame under the middle, 7 x 11 holes, with a white panel in it */
-    for (const z of [-24.4, 24.4]) fx(x0 + 50, x0 + 137, 9, z, MG); for (const x of [x0 + 54, x0 + 133]) fz(x, 9, -20.6, 20.6, MG); block(robot, x0 + 93.5, 6.2, 0, 70, 4, 40, 1.5, WH); for (const z of [-7, 7]) block(robot, x0 + 93.5, 5.6, z, 70, 1, 2, .5, 0xd2d4d3); for (const x of [-30, 30]) for (const z of [-15.5, 15.5]) put(robot, CYL, M(x < 0 ? Y : K), x0 + 93.5 + x, 5.8, z, 3, .8, 3);
-    /* Black strip between the two attachment motors; green beam under the hub (seen in the lesson video, its exact place is not known). */
-    block(robot, x1 - 34, 56 + LIFT, 0, 46, 9.6, 7.4, 1.5, K); bm([x1 - 121, HY - 4.2, -12], [x1 - 121, HY - 4.2, 12], 0x2f9e4f, 1);
-    /* Cables, gathered in the space under the hub. Ports: A, B drive; C, D attachments; E, F colour sensors. Their exact way is not known. */
-    { const hx = x1 - 121, sn = Math.min(x1 - 18, r.sensor), cable = (row, pz, ...to) => { const f = row * 28, q = [[hx + f, HY + 13, pz], [hx + f + row * 7, HY + 12, pz], [hx + f + row * 7, HY - 1, pz], [hx + f * .55, HY - 6, pz * .8], ...to].map(v => new THREE.Vector3(...v)); put(robot, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q, false, 'centripetal'), 48, 1.5, 8), M(K), 0, 0, 0, 1, 1, 1); };
-      for (const s of [-1, 1]) { const row = s < 0 ? -1 : 1; /* left side: A, C, E behind; right side: B, D, F in front */
-        cable(row, -26, [-52, Math.min(56, HY - 3), s * 24], [-46, 42, s * 25]);
-        cable(row, 0, [-42, Math.min(60, HY - 3), s * 20], [x1 - 60, 54, s * 19], [x1 - 50, 50, s * 19]);
-        cable(row, 26, [-42, Math.min(57, HY - 3), s * 30], [-10, 47, s * 38], [16, 38, s * 38], [sn - 6, 24, s * 24]); } }
+    for (const z of [-24.4, 24.4]) fx(x0 + 50, x0 + 137, 6, z, MG); for (const x of [x0 + 54, x0 + 133]) fz(x, 6, -20.6, 20.6, MG); block(robot, x0 + 93.5, 3, 0, 70, 7, 40, 1.5, WH); for (const z of [-7, 7]) block(robot, x0 + 93.5, 2.7, z, 70, 1, 2, .5, 0xc2c5c6); for (const x of [-30, 30]) for (const z of [-15.5, 15.5]) put(robot, CYL, M(x < 0 ? Y : K), x0 + 93.5 + x, 2.9, z, 3, .8, 3);
+    /* Black strip between the two attachment motors. */
+    block(robot, x1 - 56, 57 + LIFT, 0, 72, 10, 7.4, 1.5, K).userData.w = 'am';
     tagAs('in');
     /* Hub, lying across the robot: battery half, white half, lights, centre button, ports on its long sides, USB on the short one. */
-    const hub = grp(robot, x1 - 121, HY, 0); hub.rotation.y = Math.PI / 2; block(hub, 0, 0, 0, 88, 9, 56, 3, C.yellow); block(hub, 0, 9.3, 0, 88, 22.7, 56, 3, 0xf4f5f3); block(hub, 0, 8.6, 0, 87, 1.4, 55, 3, C.dgrey);
-    block(hub, 13, 31.6, 0, 36, .8, 36, 3, 0xe4e6e4); for (let i = 0; i < 25; i++) { const x = 13 + ((i / 5 | 0) - 2) * 6.6, z = (i % 5 - 2) * 6.6, on = [6, 8, 11, 13, 15, 19, 21, 22, 23].includes(i); put(hub, G0, on ? lamp : M(0xf7f7f4), x, 32.6, z, 4.6, .5, 4.6); }
-    put(hub, CYL, ringLight, -21, 32, 0, 9, 1.2, 9); put(hub, CYL, M(0xf4f5f3), -21, 32.4, 0, 7, 1.6, 7); for (const z of [-15, 15]) block(hub, -21, 31.4, z, 9, 1.6, 7, 2, C.dgrey);
+    const hub = grp(robot, x1 - 121, HY, 0); hub.rotation.y = Math.PI / 2; block(hub, 0, 0, 0, 88, 24, 56, 3, C.yellow); block(hub, 0, 24.2, 0, 88, 7.8, 56, 3, 0xf4f5f3); block(hub, 0, 23.4, 0, 87, 1.4, 55, 3, C.dgrey);
+    { const hole = (x, y, z, side) => { const q = grp(hub, x, y, z); if (side) q.rotation.z = Math.PI / 2; else q.rotation.x = Math.PI / 2; put(q, G('ringH', () => { const t = new THREE.TorusGeometry(3, .6, 8, 20); t.rotateX(Math.PI / 2); return t; }), M(C.yellow), 0, 0, 0, 1, 1, 1); put(q, CYL, HM, 0, 0, 0, 2.5, .4, 2.5); };
+      for (const s of [-1, 1]) { for (const x of [-33, 33]) for (const y of [4.6, 12.4, 20]) hole(x, y, s * 28); for (const x of [-17, 17]) hole(x, 4.6, s * 28); for (const z of [-20, 20]) for (const y of [4.6, 12.4]) hole(s * 44, y, z, 1); }
+      brick(hub, 0, 1, -28, 15, 6.6, .7, 0xd9a71c); for (const y of [2.6, 4.2, 5.8]) brick(hub, 0, y, -28.4, 10, .5, .5, 0x8d6c10); /* catch of the battery */
+      put(hub, CYL, M(C.dgrey), 33, 32, 8, 4, .5, 4); put(hub, CYL, M(0xf4f5f3), 33, 32.15, 8, 3.4, .5, 3.4); }
+    block(hub, 5, 31.6, 0, 36, .8, 36, 3, 0xe4e6e4); for (let i = 0; i < 25; i++) { const x = 5 + ((i / 5 | 0) - 2) * 6.6, z = (i % 5 - 2) * 6.6, on = [6, 8, 11, 13, 15, 19, 21, 22, 23].includes(i); put(hub, G0, on ? lamp : M(0xf7f7f4), x, 32.6, z, 4.6, .5, 4.6); }
+    put(hub, CYL, ringLight, -31, 32, 0, 9, 1.2, 9); put(hub, CYL, M(0xf4f5f3), -31, 32.4, 0, 7, 1.6, 7); for (const z of [-15, 15]) block(hub, -31, 31.4, z, 9, 1.6, 7, 2, C.dgrey);
     for (const x of [-40, 40]) for (const z of [-24, 24]) { put(hub, G('ringH', () => { const t = new THREE.TorusGeometry(3, .6, 8, 20); t.rotateX(Math.PI / 2); return t; }), M(0xf4f5f3), x, 32.1, z, 1, 1, 1); put(hub, CYL, M(C.grey), x, 31.95, z, 2.5, .4, 2.5); }
-    brick(hub, 44, 15, 0, .8, 3, 9, C.black); /* USB on the robot's left, as in the picture; A, C, E at the back */
-    for (const s of [-1, 1]) [26, 0, -26].forEach((x, i) => { brick(hub, x, 13, s * 27.9, 15, 9, .8, C.black); brick(hub, x, 10, s * 30.5, 11, 6, 5, K); const l = (s < 0 ? 'ACE' : 'BDF')[i];
+    brick(hub, 44, 26, 0, .8, 3, 9, C.black); /* USB on the robot's left, as in the picture; A, C, E at the back */
+    for (const s of [-1, 1]) [16.4, 0, -16.4].forEach((x, i) => { brick(hub, x, 22.6, s * 28, 13, 7.6, .9, C.grey); brick(hub, x, 24.2, s * 28.4, 9.8, 4.6, .5, C.black); const l = (s < 0 ? 'ACE' : 'BDF')[i];
       const g = G('port' + l, () => { const c = document.createElement('canvas'); c.width = c.height = 64; const t = c.getContext('2d'); t.font = '700 54px "Nunito Sans", Arial, sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillStyle = '#33383c'; t.fillText(l, 32, 35); const o = new THREE.PlaneGeometry(7, 7); o.rotateX(-Math.PI / 2); o.userData.m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }); return o; });
       put(hub, g, g.userData.m, x, 32.9, s * 22.6, 1, 1, 1).castShadow = false; });
     tagAs('hub');
