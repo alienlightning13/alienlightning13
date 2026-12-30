@@ -90,7 +90,7 @@ const ACTS = {
      Canopy: lift until the L piece under it stands up, then let go. Skylight: hook it over the roof and pull it in, or push it from the west.
      Hatch: pull the red end down through a 90 degree arc until it touches the mat. sideOnly: 0 = west face, 1 = east face. */
   m15a: { m: 15, tr: 'Siyah çatıyı kaldır, L ile kilitlensin', en: 'Lift the canopy until the L piece locks it', pts: 10, tools: ['lift', 'roof'], dock: 1, off: -36, sideOnly: 1, arm: 1, dur: 1.4, lat: 17, ang: 9 },
-  m15x: { m: 15, tr: 'Girerken çubukla çatıyı it; dönerken orakla çerçeveyi, çubukla alttaki ucu çek', en: 'Going in, the stick pushes the canopy up; coming back, the sickle pulls the skylight and the stick the lower red end', pts: 30, tools: ['roof'], dock: 1, off: 24, out: -78, sideOnly: 1, dur: 0.05, lat: 14, ang: 8, trio: 38 },
+  m15x: { m: 15, tr: 'Girerken sarı eğik parça çatıyı kaldırsın; sonra kanca çerçeveyi, kırmızı çubuk alttaki ucu çeksin', en: 'Going in, the slanted yellow beam lifts the canopy; coming back, the hook pulls the skylight and the red stick the lower red end', pts: 30, tools: ['roof'], dock: 1, off: 10, out: -84, sideOnly: 1, dur: 0.05, lat: 14, ang: 8, trio: 38, in: 40 },
   m15h: { m: 15, as: 'm15b', tr: 'Kırmızı çerçeveyi üstten kancayla içeri çek', en: 'Hook the red skylight over the roof and pull it in', pts: 10, tools: ['roof', 'hook'], dock: 1, off: 24, out: -78, sideOnly: 1, dur: 0.5, lat: 14, ang: 8, pull: 38 },
   m15b: { m: 15, tr: 'Kırmızı çerçeveyi dışarıdan it', en: 'Push the red skylight in from outside', pts: 10, tools: PUSH, dock: 1, off: 24, out: 38, sideOnly: 0, dur: 0.3, shove: 38, lat: 17, ang: 9 },
   m15c: { m: 15, tr: 'Alttaki kırmızı ucu aşağı çek, kapak yere değsin', en: 'Pull the lower red end down to the mat', pts: 10, tools: ['roof', 'hook'], dock: 1, off: -36, sideOnly: 1, arm: -1, dur: 1, lat: 17, ang: 9 } };
@@ -422,11 +422,14 @@ function simulate(plan, opt) {
   /* M15 in one visit: canopy up on the way in, then skylight and hatch together while the robot backs out. */
   function trio(a, rec, near, sg, v) {
     const one = (id, q) => { q.id = id; q.t = t; if (near) apply(id, ACTS[id], q, v, () => !noise || R.u() < (plan.rel && plan.rel[id] != null ? plan.rel[id] : 0.9)); else q.why = 'aim'; if (!q.ok && !q.why) q.why = 'mech'; log(q.ok ? 'ok' : 'miss', { a: id, why: q.why, pts: q.pts || 0 }); return q; };
-    one('m15a', rec); move(0.45, k => { tool2 = k; }); move(0.35, k => { tool2 = 1 - 1.2 * k; tool = k; }); if (over) return;
-    const both = ['m15b', 'm15c'].map(id => { const q = { run: runI, step: stepI, ok: false, pts: 0 }; acts.push(q); one(id, q); const f = q.ok ? fx[fx.length - 1] : null; if (f) { f.at = [tr.x, tr.y]; f.mm = a.trio; f.d = 1e9; } return [q, f, id]; });
-    drive(-sg * a.trio, 40, '', true, d => { tool2 = -0.2 - 0.8 * Math.min(1, d / a.trio); });
-    for (const [q, f, id] of both) if (f) { if (over) { q.ok = false; q.pts = 0; q.why = 'time'; st[id] = false; } else f.d = t - f.t; }
-    if (!over) move(0.25, k => { tool = 1 - k; tool2 = k - 1; });
+const hold = (q, mm) => { const f = q.ok ? fx[fx.length - 1] : null; if (f) { f.at = [tr.x, tr.y]; f.mm = mm; f.d = 1e9; } return f; }, lost = (q, id) => { q.ok = false; q.pts = 0; q.why = 'time'; st[id] = false; };
+    one('m15a', rec); const top = hold(rec, a.in); if (top) top.v = -1;
+    drive(sg * a.in, v, '', true); if (over) { if (top) lost(rec, 'm15a'); return; } if (top) top.d = t - top.t;
+    move(0.7, k => { tool = k; tool2 = k; }); if (over) return; // the hook comes down over the roof, the red stick swings in behind the lower handle
+    const both = ['m15b', 'm15c'].map(id => { const q = { run: runI, step: stepI, ok: false, pts: 0 }; acts.push(q); one(id, q); return [q, hold(q, a.trio), id]; });
+    drive(-sg * a.trio, 40, '', true); if (top) top.v = t - top.t;
+    for (const [q, f, id] of both) if (f) { if (over) lost(q, id); else f.d = t - f.t; }
+    if (!over) move(0.4, k => { tool = tool2 = 1 - k; });
   }
   /* Drive on at a shallow angle, then turn the marker into the survey area. */
   function swing(a, rec, o) {
@@ -476,7 +479,7 @@ function simulate(plan, opt) {
     tr = { x: s.x + G() * r.sPos, y: s.y + G() * r.sPos, h: s.h + G() * r.sHead }; be = { x: s.x, y: s.y, h: norm(s.h) };
     if (hit(tr) === 'wall') { const o = outline(r, tr), lo = Math.min(...o.map(k => k[1])); if (lo < 0) tr.y -= lo - .1; }
     gErr = norm(tr.h - be.h); drift = G() * r.drift; scale = G() * r.sDist / 100;
-    const fF = q.front && q.front !== 'none' ? q.reach : 0, fB = q.back && q.back !== 'none' ? q.reach : 0;
+    const fF = q.front === 'roof' ? Math.min(63, q.reach) /* its long arm stands upright */ : q.front && q.front !== 'none' ? q.reach : 0, fB = q.back && q.back !== 'none' ? q.reach : 0;
     if (!outline(r, s, fF, fB).every(c => inLaunch(c, side)) || !armsIn(r, q)) log('launch');
     key = !st.m13 && q.steps.some(k => k.t === 'do' && k.a === 'm13'); // the team's keystone species rides on the tray
     if (q.steps.some(k => k.t === 'do' && (k.a === 'm14' || k.a === 'm14x' || k.a === 'm14t'))) { cargo = home[side]; home[side] = 0; }
@@ -565,7 +568,7 @@ const DO = (a, v, from) => ({ t: 'do', a, v: v || 40, from: from == null ? '' : 
 const example = () => Object.assign(full(), { match: Object.assign(full().match, { oppRoot: true, oppMyc: true }), runs: [
     {"name": "Yaşlı ağaç / Forest elder", "side": "R", "swap": 0, "front": "ringscoop", "back": "none", "reach": 100, "start": {"x": 1891, "y": 120, "h": 90}, "steps": [{"t": "do", "a": "m12x", "v": 40, "from": ""}, {"t": "home", "side": "R"}]},
     {"name": "Beşi bir arada / Five in one", "side": "R", "swap": 6, "front": "sicklestick", "back": "none", "reach": 40, "start": {"x": 1827, "y": 120, "h": 90}, "steps": [{"t": "go", "x": 1827, "y": 175, "rev": "", "v": 60}, {"t": "do", "a": "m13", "v": 40, "from": 2}, {"t": "do", "a": "m12k", "v": 60, "from": ""}, {"t": "track", "x": 1530, "v": 45}, {"t": "do", "a": "m06k", "v": 35, "from": ""}, {"t": "do", "a": "m11k", "v": 60, "from": ""}, {"t": "home", "side": "R"}]},
-    {"name": "Görev 15 / Mission 15", "side": "R", "swap": 6, "front": "roof", "back": "none", "reach": 140, "start": {"x": 1750, "y": 121, "h": 182}, "steps": [{"t": "go", "x": 1530, "y": 113, "rev": "", "v": 95}, {"t": "do", "a": "m15x", "v": 50, "from": ""}, {"t": "home", "side": "R"}]},
+    {"name": "Görev 15 / Mission 15", "side": "R", "swap": 6, "front": "roof", "back": "none", "reach": 163, "start": {"x": 1680, "y": 103, "h": 180}, "steps": [{"t": "go", "x": 1530, "y": 103, "rev": "", "v": 95}, {"t": "do", "a": "m15x", "v": 50, "from": ""}, {"t": "home", "side": "R"}]},
     {"name": "Tohumlar / Seeds", "side": "R", "swap": 6, "front": "dipper", "back": "none", "reach": 70, "start": {"x": 1729, "y": 155, "h": 142}, "steps": [{"t": "do", "a": "m11s", "v": 55, "from": 3}, {"t": "go", "x": 1011, "y": 441, "rev": "f", "v": 80}, {"t": "do", "a": "m02", "v": 50, "from": 1}, {"t": "home", "side": "L"}]},
     {"name": "Kaya / Rock", "side": "L", "swap": 6, "front": "stick", "back": "none", "reach": 110, "start": {"x": 90, "y": 200, "h": 90}, "steps": [{"t": "do", "a": "m03a", "v": 40, "from": ""}, {"t": "home", "side": "L"}]},
     {"name": "Drone", "side": "L", "swap": 6, "front": "ell", "back": "none", "reach": 60, "start": {"x": 200, "y": 150, "h": 0}, "steps": [{"t": "do", "a": "m01a", "v": 50, "from": ""}, {"t": "do", "a": "m01b", "v": 45, "from": ""}, {"t": "home", "side": "L"}]},
@@ -582,7 +585,7 @@ const full = () => ({ v: 1, robot: Object.assign({}, ROBOT), rel: {}, match: { i
     {"name": "Tohumlar + mavi eve / Seeds + crossing", "side": "L", "swap": 5, "front": "seeder", "back": "none", "reach": 70, "start": {"x": 286, "y": 191, "h": 19}, "steps": [{"t": "go", "x": 999, "y": 436, "rev": "", "v": 100}, {"t": "do", "a": "m14x", "v": 50, "from": 2}, {"t": "drive", "d": -30, "v": 80}, {"t": "home", "side": "R"}]},
     {"name": "Beşi bir arada / Five in one", "side": "R", "swap": 8, "front": "sicklestick", "back": "none", "reach": 40, "start": {"x": 1827, "y": 120, "h": 90}, "steps": [{"t": "go", "x": 1827, "y": 175, "rev": "", "v": 60}, {"t": "do", "a": "m13", "v": 40, "from": 2}, {"t": "do", "a": "m12k", "v": 60, "from": ""}, {"t": "track", "x": 1530, "v": 45}, {"t": "do", "a": "m06k", "v": 35, "from": ""}, {"t": "do", "a": "m11k", "v": 60, "from": ""}, {"t": "home", "side": "R"}]},
     {"name": "Yaşlı ağaç / Forest elder", "side": "R", "swap": 8, "front": "ringscoop", "back": "none", "reach": 100, "start": {"x": 1891, "y": 120, "h": 90}, "steps": [{"t": "do", "a": "m12x", "v": 40, "from": ""}, {"t": "home", "side": "R"}]},
-    {"name": "Şehir / City", "side": "R", "swap": 7, "front": "roof", "back": "none", "reach": 140, "start": {"x": 1750, "y": 121, "h": 182}, "steps": [{"t": "go", "x": 1530, "y": 113, "rev": "", "v": 95}, {"t": "do", "a": "m15x", "v": 50, "from": ""}, {"t": "home", "side": "R"}]}
+    {"name": "Şehir / City", "side": "R", "swap": 7, "front": "roof", "back": "none", "reach": 163, "start": {"x": 1680, "y": 103, "h": 180}, "steps": [{"t": "go", "x": 1530, "y": 103, "rev": "", "v": 95}, {"t": "do", "a": "m15x", "v": 50, "from": ""}, {"t": "home", "side": "R"}]}
   ] });
 /* Accepts a pasted or stored plan; throws on anything that is not one. */
 function check(p) {
