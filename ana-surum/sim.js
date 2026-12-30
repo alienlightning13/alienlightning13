@@ -53,7 +53,7 @@ const ACTS = {
   m04p1: { m: 4, tr: 'Sol yaprağa arkadan bas, altına bak', en: 'Press the left leaf from behind, look under it', pts: 0, tools: ['press'], at: [P(4, 976, 90)], dur: 1.4, lat: 16, ang: 8, look: 0 },
   m04p2: { m: 4, tr: 'Köşedeki yaprağa arkadan bas, altına bak', en: 'Press the corner leaf from behind, look under it', pts: 0, tools: ['press'], at: [P(42, 1092, 90)], dur: 1.4, lat: 16, ang: 8, look: 1 },
   /* One straight approach for every case: the wide fork has three slots, and the prong in front of the katydid's leaf folds up when the robot sees it. */
-  m04f: { m: 4, tr: 'İki yaprağı aynı anda çatalla al', en: 'Fork up both leaves at once', pts: 30, tools: ['fork', 'combo'], at: [P(124, 1013, 135)], dur: 1.3, lat: 18, ang: 9 },
+  m04f: { m: 4, tr: 'İki yaprağı aynı anda çatalla al', en: 'Fork up both leaves at once', pts: 30, tools: ['fork', 'combo', 'rodramp'], at: [P(124, 1013, 135)], dur: 1.3, lat: 18, ang: 9 },
   m04a: { m: 4, tr: 'Sol yaprağı al', en: 'Take the left leaf', pts: 10, tools: ['fork', 'hook'], at: [P(99, 976, 135)], dur: 1.3, lat: 18, ang: 9 },
   m04b: { m: 4, tr: 'Orta yaprağı al', en: 'Take the middle leaf', pts: 10, tools: ['fork', 'hook'], at: [P(114, 1023, 135)], dur: 1.3, lat: 18, ang: 9 },
   m04c: { m: 4, tr: 'Sağ yaprağı al', en: 'Take the right leaf', pts: 10, tools: ['fork', 'hook'], at: [P(163, 1040, 135)], dur: 1.3, lat: 18, ang: 9 },
@@ -64,7 +64,7 @@ const ACTS = {
   m09a: { m: 9, tr: 'Platformu yükselt', en: 'Raise the platform', pts: 10, tools: LIFT, at: [P(573, 1012, 90)], dur: 1.6, lat: 30, ang: 9 },
   /* Three parts in one: the lift goes under the platform; the rising platform bends the left branch, whose seed drops into the frame
      left of the lift; then the separate stick on the right rises and tips the vine off the tree. Scored as M09 platform, M09 seed and M08 vine. */
-  m09x: { m: 9, also: 8, tr: 'Lift: platformu kaldır (kamera kapanı da düşer), tohumu çerçeveye al, sarmaşığı indir', en: 'Lift: raise the platform (the camera trap drops too), catch the seed, drop the vine', pts: 60, tools: ['combo'], at: [P(573, 1012, 90)], dur: 0, lat: 18, ang: 8, combo: true },
+  m09x: { m: 9, also: 8, tr: 'Lift: platformu kaldır (kamera kapanı da düşer), tohumu çerçeveye al, sarmaşığı indir', en: 'Lift: raise the platform (the camera trap drops too), catch the seed, drop the vine', pts: 60, tools: ['combo', 'rodramp'], at: [P(573, 1012, 90)], dur: 0, lat: 18, ang: 8, combo: true },
   m09b: { m: 9, tr: 'Kamera kapanını kur', en: 'Deploy the camera trap', pts: 10, tools: PUSH, at: [P(534, 1012, 90)], dur: 1, lat: 18, ang: 9 },
   m09c: { m: 9, tr: 'Ağaçtan tohumu al', en: 'Take the tree seed', pts: 10, tools: HOOK, at: [P(512, 1012, 90)], dur: 1.2, lat: 17, ang: 8, seed: 1 },
   m11: { m: 11, tr: 'Kök kapağını indir', en: 'Lower the root cover', pts: 20, tools: PUSH, at: [P(1444, 551, 135)], dur: 1.1, lat: 32, ang: 12 },
@@ -176,7 +176,7 @@ function simulate(plan, opt) {
   const log = (type, d) => ev.push(Object.assign({ t, type, run: runI, step: stepI }, opt.frames ? { sc: score(st, plan.match, dockOf(plan, 15), tokens) } : null, d));
   const frame = f => { if (rise) tool = rise(); follow(); if (opt.frames && (f || tick % 3 === 0)) frames.push({ t, x: tr.x, y: tr.y, h: tr.h, bx: be.x, by: be.y, tool, tool2, mnt, run: runI, step: stepI, parked, cargo, boxed, key, rs, store: [home.L, home.R], leaf: leafOn.slice(), leaves: [leafHome.L, leafHome.R], red: [red.x, red.y, red.r], ring: ring.slice() }); tick++; };
   let rs = 1, rg = 1, rv = 2.6; // long stick of run 2: angle, goal, speed; it moves while the robot drives
-  const arm2 = (a, v) => { if (Math.abs(a - rg) > .01) prims.push({ run: runI, k: 'arm', a: plan.runs[runI].front === 'combo' ? a * Math.PI / 2 : a, left: plan.runs[runI].front === 'dipper' ? 1 : plan.runs[runI].front === 'combo' ? 2 : 0 }); rg = a; rv = v || 2.6; };
+  const arm2 = (a, v) => { if (Math.abs(a - rg) > .01) prims.push({ run: runI, k: 'arm', a: plan.runs[runI].front === 'combo' ? a * Math.PI / 2 : plan.runs[runI].front === 'rodramp' ? a * Math.PI / 2 : a, left: plan.runs[runI].front === 'dipper' ? 1 : plan.runs[runI].front === 'combo' || plan.runs[runI].front === 'rodramp' ? 2 : 0 }); rg = a; rv = v || 2.6; };
   const adv = dt => { rs += clamp(rg - rs, -rv * dt, rv * dt); t += dt; if (t >= MATCH) { t = MATCH; over = true; } };
   const pause = d => { const e = t + d; while (t < e - 1e-9 && !over) { adv(Math.min(DT, e - t)); frame(); } };
   /* Contact check at a pose: null, 'wall' or a solid. Fragile habitats fall instead of blocking. */
@@ -293,9 +293,9 @@ function simulate(plan, opt) {
     if (!mount) { log('notool', { a: s.a }); rec.why = 'tool'; return; }
     if (a.strike) return strike(s, run, a, rec);
     const fork = rec.tool === 'dipper' && s.a === 'm02'; if (fork) arm2(0, 1.6); // the long left fork rides upright and comes down on the way to M02
-    const elbow = rec.tool === 'combo' && s.a === 'm04f'; // run 8: fork and cage share one root on the left stick, 90 degrees apart
+    const rig = rec.tool === 'rodramp'; /* the team's own tool for M4, M9 and M8 */ const elbow = (rec.tool === 'combo' || rig) && s.a === 'm04f'; // run 8: fork and cage share one root on the left stick, 90 degrees apart
     const under = rec.tool === 'rockscoop' && s.a === 'm02'; // its scoop box comes down in front of the plant, goes in under the middle seed and lifts it
-    const roof = rec.tool === 'roof', arm = roof && a.arm, ext = run.reach + (mount === 'f' ? r.len - r.axle : r.axle) - (arm ? ROOF.short : 0) + (fork ? 65 : 0) + (elbow ? 104 : 0) + (rec.tool === 'ringscoop' ? 118 : 0) - (under ? run.reach - 70 : 0);
+    const roof = rec.tool === 'roof', arm = roof && a.arm, ext = run.reach + (mount === 'f' ? r.len - r.axle : r.axle) - (arm ? ROOF.short : 0) + (fork ? 65 : 0) + (elbow ? rig ? 60 : 104 : 0) + (rec.tool === 'ringscoop' ? 118 : 0) - (under ? run.reach - 70 : 0);
     let g = null, best = 1e9;
     T.forEach((q, i) => {
       if (s.from != null && s.from !== '' && +s.from !== i) return;
@@ -304,8 +304,9 @@ function simulate(plan, opt) {
     });
     g = g || T[0];
     const ell = rec.tool === 'ell' && mount === 'f' && (a.push || a.swing) ? ellPlan(ext) : null; if (ell) g = { x: a.push ? g.x : ell.x + ext, y: ELL.y, h: 0 };
+    if (rig && a.combo) g = { x: 567, y: 1012, h: 76 }; /* at an angle, from the left */
     const slot = (rec.tool === 'stick' || rec.tool === 'rockscoop') && a.slot; if (slot) g = slot;
-    const off = rec.tool === 'dipper' ? DIP[s.a] : rec.tool === 'rockscoop' ? RS[s.a] : elbow ? 96 : SIDE[rec.tool]; if (off) g = { x: g.x + Math.sin(g.h * D) * off, y: g.y - Math.cos(g.h * D) * off, h: g.h };
+    const off = rec.tool === 'dipper' ? DIP[s.a] : rec.tool === 'rockscoop' ? RS[s.a] : elbow ? rig ? 64 : 96 : SIDE[rec.tool]; if (off) g = { x: g.x + Math.sin(g.h * D) * off, y: g.y - Math.cos(g.h * D) * off, h: g.h };
     if (arm) g = { x: g.x + Math.sin(g.h * D) * ROOF.side, y: g.y - Math.cos(g.h * D) * ROOF.side, h: g.h };
     let turnBy = 0;
     if (a.loop && !backs(rec.tool)) { // stand where ring and post are equally far, so that one turn takes the ring from one to the other
@@ -333,6 +334,7 @@ function simulate(plan, opt) {
     if (a.trio) return trio(a, rec, near, sg, v);
     if (rec.tool === 'dipper') return dipping(s.a, a, rec, near, sg, v);
     if (a.seeder) return seeding(a, rec, near, sg, v);
+    if (a.combo && rig) return ramp(rec, near, sg);
     if (a.combo) { combo(rec, near); drive(-sg * 130, 60, '', true); return; /* far enough back that the outer stick clears the snail (M10) in the turn home */ }
     rec.from = Math.max(T.indexOf(g), T.findIndex(q => Math.abs(norm(q.h - g.h)) < 1)); // g can be a shifted copy when the tool sits off centre
     if (near) apply(s.a, a, rec, v, luck);
@@ -363,6 +365,7 @@ function simulate(plan, opt) {
     const nx = run.steps[stepI + 1]; if (a.push && rec.ok && nx && nx.t === 'do' && nx.a === 'm01b') return; // keep hold of the marker
     if (ell && a.swing) return turnTo(0, 60); // swing the arm clear, ready to back out
     if (a.look != null && rec.ok) log('look', { n: a.look, kat: a.look === kat });
+    if (elbow && rig) { const t1 = t; rise = () => { tool2 = clamp((t - t1 - .3) / .8, 0, 1); return 0; }; } // the long arm comes down from the back on the way to the tree
     if (elbow) arm2(1, 1.1); // the fork stands up with the leaves while the robot backs away; that brings the cage level
     if (!(roof && !arm && rec.ok)) drive(-sg * ((roof ? 10 : 45) + (slot ? slot.deep : 0) + (rec.tool === 'fork' ? 85 : 0)), 60, '', true);
   }
@@ -397,10 +400,22 @@ function simulate(plan, opt) {
   }
   /* The camera trap drops by itself when the platform goes up. */
   function trap(run, step, up) { if (st.m09b) return; const q = { id: 'm09b', run, step, ok: !!up, t, pts: up ? 10 : 0 }; acts.push(q); if (!up) { q.why = 'needs'; return; } st.m09b = true; fx.push({ t, id: 'm09b', v: true }); log('ok', { a: 'm09b', pts: 10 }); }
-  function combo(rec, near) {
-    acts.pop();
-    const start = (id, need) => { const q = { id, run: rec.run, step: rec.step, ok: false, t }; acts.push(q); if (st[id]) q.why = 'done'; else if (!near) q.why = 'aim'; else if (!need) q.why = 'needs'; else if (!noise || R.u() < (plan.rel && plan.rel[id] != null ? plan.rel[id] : 0.9)) { q.go = true; fx.push({ t, id, v: 'combo' }); } else q.why = 'mech'; return q; };
+  function parts(rec, near) {
+    const start = (id, need, more) => { const q = { id, run: rec.run, step: rec.step, ok: false, t }; acts.push(q); if (st[id]) q.why = 'done'; else if (!near) q.why = 'aim'; else if (!need) q.why = 'needs'; else if (!noise || R.u() < (plan.rel && plan.rel[id] != null ? plan.rel[id] : 0.9)) { q.go = true; fx.push({ t, id, v: 'combo', ...more }); } else q.why = 'mech'; return q; };
     const end = q => { if (over) { if (!q.go) return; q.why = 'time'; return; } if (q.go) { st[q.id] = true; q.ok = true; q.pts = ACTS[q.id].pts; } log(q.ok ? 'ok' : 'miss', { a: q.id, why: q.why, pts: q.pts || 0 }); };
+    return { start, end };
+  }
+  /* The team's tool at the tree, as the coach described it. The robot comes in at an angle from the left. The ramp in front has no motor: its wheels stop against the model,
+     the robot rolls on, and so the ramp climbs and carries the platform up. The long arm at the right lifts the vine; the robot turns a little to the right and lets it go, so it falls.
+     The scoop stands square to the fork: with the fork up it lies level and takes the seed. */
+  function ramp(rec, near, sg) {
+    acts.pop(); const { start, end } = parts(rec, near), t0 = t, climb = () => clamp((t - t0) / 1.4, 0, 1);
+    const plat = start('m09a', true); rise = climb; drive(sg * 22, 6, '', true); rise = null; if (!over) move(Math.max(.01, 1.45 - (t - t0)), () => { tool = climb(); }); end(plat); if (over) return; trap(rec.run, rec.step, plat.ok);
+    const vine = start('m08', true, { v: 'hook' }), seed = start('m09c', plat.ok, { v: 'tray' }); move(.4, k => { tool2 = 1 - .2 * k; }); turnTo(norm(be.h - 12)); if (!over) move(.45, () => {}); end(vine); if (seed.go && !over) cargo++; end(seed); if (over) return;
+    const t1 = t; rise = () => { tool2 = .8 - .8 * clamp((t - t1) / .6, 0, 1); return 1 - clamp((t - t1) / .8, 0, 1); }; drive(-sg * 150, 60, '', true); rise = null; tool = tool2 = 0;
+  }
+  function combo(rec, near) {
+    acts.pop(); const { start, end } = parts(rec, near);
     /* The right motor raises the lift and the outer stick together, so the platform goes up while the vine is tipped; the bending branch lays its seed in the cage. */
     const plat = start('m09a', true), vine = start('m08', true); move(1.5, k => { tool = Math.min(1, k * 1.07); tool2 = Math.min(1, k * 1.7); }); end(plat); end(vine); if (over) return; trap(rec.run, rec.step, plat.ok);
     const seed = start('m09c', plat.ok); if (seed.go) move(0.3, () => {}); if (seed.go && !over) cargo++; end(seed); if (over) return;
@@ -507,11 +522,11 @@ const hold = (q, mm) => { const f = q.ok ? fx[fx.length - 1] : null; if (f) { f.
     key = !st.m13 && q.steps.some(k => k.t === 'do' && k.a === 'm13'); // the team's keystone species rides on the tray
     if (q.steps.some(k => k.t === 'do' && (k.a === 'm14' || k.a === 'm14x' || k.a === 'm14t'))) { cargo = home[side]; home[side] = 0; }
     boxed = 0; if (q.load || q.back === 'box' || q.front === 'box' || q.front === 'dipper') { cargo = boxed = home[side]; home[side] = 0; } // seeds already in this home ride in the box
-    const rr = { t0: t }; runs.push(rr); log('start'); frame(true);
+    rise = null; if (q.front === 'rodramp') rg = rs = 0; /* its fork leaves home level */ const rr = { t0: t }; runs.push(rr); log('start'); frame(true);
     if (r.gyro === false) gErr = norm(tr.h - be.h);
     if (q.steps.some(k => k.a === 'm04f' && k.skip != null)) fx.push({ t, id: 'see' }); // the prong of the leaf to leave alone is folded up by hand before the launch
     for (stepI = 0; stepI < q.steps.length && !over; stepI++) {
-      const k = q.steps[stepI]; if (!stepI && q.front === 'combo' && q.steps.some(z => z.a === 'm04f')) arm2(0, 1.1);
+      const k = q.steps[stepI]; if (!stepI && (q.front === 'combo' || q.front === 'rodramp') && q.steps.some(z => z.a === 'm04f')) arm2(0, 1.1);
       if (k.t === 'go') go(+k.x, +k.y, k.rev, k.v); else if (k.t === 'turn') turnTo(+k.h); else if (k.t === 'drive') drive(+k.d, k.v);
       else if (k.t === 'line') drive(+k.d || 400, k.v || 35, 'line'); else if (k.t === 'wall') drive(+k.d || -400, k.v || 40, 'wall'); else if (k.t === 'scan') scan(); else if (k.t === 'track') track(+k.x, k.v || 40);
       else if (k.t === 'wait') pause(Math.max(0, +k.s || 0)); else if (k.t === 'place') place(k, q); else if (k.t === 'do') doAct(k, q);
@@ -598,9 +613,9 @@ const example = () => Object.assign(full(), { match: Object.assign(full().match,
     {"name": "Kaya + tohum podu / Rock + seed pod", "side": "L", "swap": 6, "front": "rockscoop", "back": "none", "reach": 110, "start": {"x": 95, "y": 200, "h": 90}, "steps": [{"t": "do", "a": "m03a", "v": 40, "from": ""}, {"t": "home", "side": "L"}, {"t": "place", "x": 160, "y": 234, "h": 45, "s": 3, "low": true}, {"t": "do", "a": "m02", "v": 40, "from": 0}, {"t": "home", "side": "L"}]}, // same attachment: at home the robot is only moved to a new place, with the scoop on the mat
     {"name": "Drone", "side": "L", "swap": 6, "front": "ell", "back": "none", "reach": 60, "start": {"x": 200, "y": 150, "h": 0}, "steps": [{"t": "do", "a": "m01a", "v": 50, "from": ""}, {"t": "do", "a": "m01b", "v": 45, "from": ""}, {"t": "home", "side": "L"}]},
     {"name": "Kök / Root", "side": "L", "swap": 6, "front": "rootarm", "back": "none", "reach": 90, "start": {"x": 211, "y": 186, "h": 67}, "steps": [{"t": "go", "x": 469, "y": 786, "rev": "", "v": 95}, {"t": "do", "a": "m05", "v": 40, "from": ""}, {"t": "home", "side": "L"}]},
-    {"name": "Yapraklar + büyük ağaç / Leaves + tree", "side": "L", "swap": 6, "front": "combo", "back": "none", "reach": 21, "start": {"x": 258, "y": 225, "h": 69}, "steps": [{"t": "go", "x": 475, "y": 795, "rev": "f", "v": 90}, {"t": "do", "a": "m04f", "v": 40, "from": "", "skip": 1}, {"t": "go", "x": 571, "y": 736, "rev": "b", "v": 80}, {"t": "do", "a": "m09x", "v": 40, "from": ""}, {"t": "go", "x": 574, "y": 811, "rev": "", "v": 90}, {"t": "home", "side": "L"}]}, // skip: nobody knows where the katydid is, so this leaf is left alone by guess
+    {"name": "Yapraklar + büyük ağaç / Leaves + tree", "side": "L", "swap": 6, "front": "rodramp", "back": "none", "reach": 140, "start": {"x": 190, "y": 170, "h": 67}, "steps": [{"t": "go", "x": 437, "y": 790, "rev": "f", "v": 90}, {"t": "do", "a": "m04f", "v": 40, "from": "", "skip": 2}, {"t": "go", "x": 500, "y": 742, "rev": "b", "v": 80}, {"t": "do", "a": "m09x", "v": 40, "from": ""}, {"t": "home", "side": "L"}]}, // skip: nobody knows where the katydid is, so this leaf is left alone by guess; the team's fork has no rod in its right slot
     {"name": "Tohumlar 14'e / Seeds to M14", "side": "L", "swap": 6, "front": "tipper", "back": "none", "reach": 70, "start": {"x": 257, "y": 197, "h": 18}, "steps": [{"t": "go", "x": 1002, "y": 437, "rev": "", "v": 100}, {"t": "do", "a": "m14t", "v": 50, "from": 2}]}] });
-const full = () => ({ v: 1, robot: Object.assign({}, ROBOT), rel: {}, match: { inspection: true, oppRoot: false, oppMyc: false, kat: 1, docks: { farm: 14, city: 15, mine: 13 } },
+const full = () => ({ v: 1, robot: Object.assign({}, ROBOT), rel: {}, match: { inspection: true, oppRoot: false, oppMyc: false, kat: 2, docks: { farm: 14, city: 15, mine: 13 } },
   runs: [
     {"name": "Drone", "side": "L", "swap": 0, "front": "ell", "back": "none", "reach": 60, "start": {"x": 200, "y": 150, "h": 0}, "steps": [{"t": "do", "a": "m01a", "v": 50, "from": ""}, {"t": "do", "a": "m01b", "v": 45, "from": ""}, {"t": "home", "side": "L"}]},
     {"name": "Kaya / Rock", "side": "L", "swap": 7, "front": "stick", "back": "none", "reach": 110, "start": {"x": 90, "y": 200, "h": 90}, "steps": [{"t": "do", "a": "m03a", "v": 40, "from": ""}, {"t": "home", "side": "L"}]},
@@ -622,9 +637,9 @@ function check(p) {
   for (const k in p.rel || {}) if (ACTS[k]) o.rel[k] = num(p.rel[k], 0.9, 0, 1);
   const m = p.match || {}; for (const k of ['inspection', 'oppRoot', 'oppMyc']) if (k in m) o.match[k] = !!m[k]; o.match.kat = num(m.kat, 1, 0, 2) | 0;
   if (m.docks && [m.docks.farm, m.docks.city, m.docks.mine].map(Number).sort().join() === '13,14,15') o.match.docks = { farm: +m.docks.farm, city: +m.docks.city, mine: +m.docks.mine };
-  const TL = ['none', 'push', 'lift', 'hook', 'drop', 'ell', 'scoop', 'stick', 'press', 'fork', 'combo', 'ringfork', 'shovel', 'ringscoop', 'sickle', 'sicklestick', 'roof', 'rockscoop', 'seeder', 'dipper', 'box', 'probe', 'rootarm', 'tipper'];
+  const TL = ['none', 'push', 'lift', 'hook', 'drop', 'ell', 'scoop', 'stick', 'press', 'fork', 'combo', 'ringfork', 'shovel', 'ringscoop', 'sickle', 'sicklestick', 'roof', 'rockscoop', 'seeder', 'dipper', 'box', 'probe', 'rootarm', 'rodramp', 'tipper'];
   for (const q of p.runs) { const s = q.start || {}, S = q.side === 'R' ? 'R' : 'L';
-    o.runs.push({ ...(q.idea ? { idea: true } : null), ...(q.load ? { load: true } : null), name: String(q.name || '').slice(0, 40), side: S, swap: num(q.swap, 8, 0, 60), front: TL.includes(q.front) ? q.front : 'none', back: TL.includes(q.back) && q.back !== 'ell' && q.back !== 'stick' && q.back !== 'press' && q.back !== 'combo' && q.back !== 'ringfork' && q.back !== 'ringscoop' && q.back !== 'sicklestick' && q.back !== 'roof' && q.back !== 'rootarm' && q.back !== 'rockscoop' && q.back !== 'seeder' && q.back !== 'dipper' && q.back !== 'tipper' ? q.back : 'none', reach: num(q.reach, 60, 0, 200), start: { x: num(s.x, S === 'L' ? 90 : 1910, -181, 2181), y: num(s.y, 90, 0, 1143), h: num(s.h, S === 'L' ? 0 : 180, -720, 720) },
+    o.runs.push({ ...(q.idea ? { idea: true } : null), ...(q.load ? { load: true } : null), name: String(q.name || '').slice(0, 40), side: S, swap: num(q.swap, 8, 0, 60), front: TL.includes(q.front) ? q.front : 'none', back: TL.includes(q.back) && q.back !== 'ell' && q.back !== 'stick' && q.back !== 'press' && q.back !== 'combo' && q.back !== 'ringfork' && q.back !== 'ringscoop' && q.back !== 'sicklestick' && q.back !== 'roof' && q.back !== 'rootarm' && q.back !== 'rodramp' && q.back !== 'rockscoop' && q.back !== 'seeder' && q.back !== 'dipper' && q.back !== 'tipper' ? q.back : 'none', reach: num(q.reach, 60, 0, 200), start: { x: num(s.x, S === 'L' ? 90 : 1910, -181, 2181), y: num(s.y, 90, 0, 1143), h: num(s.h, S === 'L' ? 0 : 180, -720, 720) },
       steps: (Array.isArray(q.steps) ? q.steps : []).slice(0, 80).map(k => k && ({ go: () => ({ t: 'go', x: num(k.x, 0, -181, 2181), y: num(k.y, 0, 0, 1143), rev: ['f', 'b'].includes(k.rev) ? k.rev : '', v: num(k.v, 80, 5, 100) }), turn: () => ({ t: 'turn', h: num(k.h, 0, -720, 720) }), drive: () => ({ t: 'drive', d: num(k.d, 100, -2500, 2500), v: num(k.v, 70, 5, 100) }), scan: () => ({ t: 'scan' }), track: () => ({ t: 'track', x: num(k.x, 1530, 0, 2000), v: num(k.v, 40, 5, 100) }), line: () => ({ t: 'line', d: num(k.d, 400, -2500, 2500), v: num(k.v, 35, 5, 100) }), wall: () => ({ t: 'wall', d: num(k.d, -400, -2500, 2500), v: num(k.v, 40, 5, 100) }), wait: () => ({ t: 'wait', s: num(k.s, 1, 0, 60) }), place: () => ({ t: 'place', x: num(k.x, 150, -181, 2181), y: num(k.y, 155, 0, 1143), h: num(k.h, 90, -720, 720), s: num(k.s, 3, 0, 60), ...(k.low ? { low: true } : null) }), home: () => ({ t: 'home', side: k.side === 'R' ? 'R' : 'L' }), do: () => ACTS[k.a] && ({ t: 'do', a: k.a, ...(k.a === 'm04f' && k.skip != null && k.skip !== '' ? { skip: num(k.skip, 1, 0, 2) | 0 } : null), v: num(k.v, 40, 5, 100), from: k.from === '' || k.from == null ? '' : num(k.from, 0, 0, 3) | 0 }) }[k.t] || (() => null))()).filter(Boolean) }); }
   return o;
 }
