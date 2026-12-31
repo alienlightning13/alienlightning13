@@ -38,6 +38,14 @@ const MAPS = { y: 137, off: 82, a: 22, f: 40, h: 60 };
 function mapPlan(ext) { const w = ACTS.m01b.swing, m = MAPS, c = Math.cos(m.h * D), n = Math.sin(m.h * D), k = (w.y - m.y - m.f * Math.sin(m.a * D) + m.off * c) / n; return { x: w.x - k * c - m.off * n - m.f * Math.cos(m.a * D), h: m.h, y: m.y, d: k - ext - 24, via: m }; }
 const RS = { m03a: 45, m02: -122 }; // the team's M3 + M2 tool: white stick at the left, scoop box beyond the right side
 const DIP = { m11s: -44, m02: 44 }; // run 4: seed box on the right stick, three-pronged fork on the left stick
+/* Run 5 at the tree. The ramp in front has no motor: its wheels stop against the model and the robot rolls on, so the ramp has to stand up.
+   d = mm rolled since the wheels stopped. Returns the angle of the ramp and how far the platform is up (0..1): it rides on the ramp, first with its red bar, then with its floor. */
+const RAMP = 93, rampAt = d => {
+  const u = Math.max(0, Math.min(RAMP, d)) * .97, z = 166.5 - u, q = Math.acos(1 - u / 114), top = 16 + 114 * Math.sin(q); let h = 0;
+  for (; h < 1.12; h += .01) { const y = 58 * h - 4, D2 = Math.hypot(58, y), A = (71.2 * 71.2 - 53.9 * 53.9 + D2 * D2) / (2 * D2), n = Math.sqrt(71.2 * 71.2 - A * A), bz = 2 + (58 * A + y * n) / D2, by = 78 + (y * A - 58 * n) / D2; if ((by - 16) * Math.cos(q) - (z - bz) * Math.sin(q) >= 6 && 74 + 58 * h >= top + 4) break; }
+  return [q, h]; };
+/* Right motor of the same tool: setting of the long arm that keeps it y mm high where it crosses the vine. */
+const armAt = (d, y) => { let lo = .3, hi = 2; const D1 = 247 - d; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2, q = .78 * (1 - m), c = Math.cos(q), s = Math.sin(q), bx = 23 + 10 * c - 98 * s, b = 115 + 10 * s + 98 * c; if (b + (D1 - bx) * Math.tan(q - .277) > y) lo = m; else hi = m; } return lo; };
 const MIDMAT = 2.1, REST = .3; // run 2, right motor: angle at which the middle stick lies on the mat (the right stick is then up), and the driving position
 const SIDE = { sicklestick: 70, stick: 40, press: -70, ringfork: -106, ringscoop: -49 };
 /* M15 tool: a long sickle in the middle that reaches over the roof, and a stick parallel to it, 60 mm to the left and 78 mm shorter, for the red handles. */
@@ -310,7 +318,7 @@ function simulate(plan, opt) {
     });
     g = g || T[0];
     const ell = rec.tool === 'ell' && mount === 'f' && (a.push || a.swing) ? ellPlan(ext) : rec.tool === 'mapstick' ? mapPlan(ext) : null; if (ell) g = { x: a.push ? g.x : ell.x + ext, y: ell.y || ELL.y, h: 0 };
-    if (rig && a.combo) g = { x: 567, y: 1012, h: 76 }; /* at an angle, from the left */
+    if (rig && a.combo) g = { x: 562, y: 1012, h: 76 }; /* at an angle, from the left */
     const slot = (rec.tool === 'stick' || rec.tool === 'rockscoop') && a.slot; if (slot) g = slot;
     const off = rec.tool === 'dipper' ? DIP[s.a] : rec.tool === 'rockscoop' ? RS[s.a] : elbow ? rig ? 64 : 96 : both ? (a.seeder ? -62 : 0) : SIDE[rec.tool]; if (off) g = { x: g.x + Math.sin(g.h * D) * off, y: g.y - Math.cos(g.h * D) * off, h: g.h };
     if (arm) g = { x: g.x + Math.sin(g.h * D) * ROOF.side, y: g.y - Math.cos(g.h * D) * ROOF.side, h: g.h };
@@ -413,13 +421,15 @@ function simulate(plan, opt) {
     return { start, end };
   }
   /* The team's tool at the tree, as the coach described it. The robot comes in at an angle from the left. The ramp in front has no motor: its wheels stop against the model,
-     the robot rolls on, and so the ramp climbs and carries the platform up. The long arm at the right lifts the vine; the robot turns a little to the right and lets it go, so it falls.
-     The scoop stands square to the fork: with the fork up it lies level and takes the seed. */
+     the robot rolls on until its front is close to the tree, and so the ramp stands up, almost parallel to the front of the robot, and carries the platform up.
+     The long arm at the right goes into the bend of the vine, then up; the robot backs off a little, turns to the right and lets the vine go, so it falls.
+     The scoop stands square to the fork: with the fork up it lies level, and at the end of the push it is right under the seed. */
   function ramp(rec, near, sg) {
-    acts.pop(); const { start, end } = parts(rec, near), t0 = t, climb = () => clamp((t - t0) / 1.4, 0, 1);
-    const plat = start('m09a', true); rise = climb; drive(sg * 22, 6, '', true); rise = null; if (!over) move(Math.max(.01, 1.45 - (t - t0)), () => { tool = climb(); }); end(plat); if (over) return; trap(rec.run, rec.step, plat.ok);
-    const vine = start('m08', true, { v: 'hook' }), seed = start('m09c', plat.ok, { v: 'tray' }); move(.4, k => { tool2 = 1 - .2 * k; }); turnTo(norm(be.h - 12)); if (!over) move(.45, () => {}); end(vine); if (seed.go && !over) cargo++; end(seed); if (over) return;
-    const t1 = t; rise = () => { tool2 = .8 - .8 * clamp((t - t1) / .6, 0, 1); return 1 - clamp((t - t1) / .8, 0, 1); }; drive(-sg * 150, 60, '', true); rise = null; tool = tool2 = 0;
+    acts.pop(); const { start, end } = parts(rec, near), t0 = t, p0 = tr, c = Math.cos(tr.h * D), s = Math.sin(tr.h * D), gone = () => Math.max(0, (tr.x - p0.x) * c + (tr.y - p0.y) * s);
+    const plat = start('m09a', true, { v: 'push', at: [tr.x, tr.y], mm: RAMP }), f = plat.go ? fx[fx.length - 1] : null; rise = () => { tool2 = armAt(gone(), 150); return rampAt(gone())[0]; }; drive(sg * RAMP, 10, '', true); if (f) f.d = t - t0; end(plat); if (over) return; trap(rec.run, rec.step, plat.ok);
+    const vine = start('m08', true, { v: 'hook' }), seed = start('m09c', plat.ok, { v: 'tray' }); move(.5, k => { tool2 = armAt(gone(), 150 + 22 * k); }); if (seed.go && !over) cargo++; end(seed); if (over) return;
+    rise = () => { tool2 = armAt(gone(), 172); return rampAt(gone())[0]; }; drive(-sg * 30, 30, '', true); turnTo(norm(be.h - 12)); if (!over) move(.1, () => {}); end(vine); if (over) return;
+    const t1 = t, a0 = tool2; rise = () => { tool2 = a0 * (1 - clamp((t - t1) / .6, 0, 1)); return rampAt(gone())[0]; }; drive(-sg * 192, 60, '', true); rise = null; tool = tool2 = 0;
   }
   function combo(rec, near) {
     acts.pop(); const { start, end } = parts(rec, near);
@@ -652,6 +662,6 @@ function check(p) {
       steps: (Array.isArray(q.steps) ? q.steps : []).slice(0, 80).map(k => k && ({ go: () => ({ t: 'go', x: num(k.x, 0, -181, 2181), y: num(k.y, 0, 0, 1143), rev: ['f', 'b'].includes(k.rev) ? k.rev : '', v: num(k.v, 80, 5, 100) }), turn: () => ({ t: 'turn', h: num(k.h, 0, -720, 720) }), drive: () => ({ t: 'drive', d: num(k.d, 100, -2500, 2500), v: num(k.v, 70, 5, 100) }), scan: () => ({ t: 'scan' }), track: () => ({ t: 'track', x: num(k.x, 1530, 0, 2000), v: num(k.v, 40, 5, 100) }), line: () => ({ t: 'line', d: num(k.d, 400, -2500, 2500), v: num(k.v, 35, 5, 100) }), wall: () => ({ t: 'wall', d: num(k.d, -400, -2500, 2500), v: num(k.v, 40, 5, 100) }), wait: () => ({ t: 'wait', s: num(k.s, 1, 0, 60) }), place: () => ({ t: 'place', x: num(k.x, 150, -181, 2181), y: num(k.y, 155, 0, 1143), h: num(k.h, 90, -720, 720), s: num(k.s, 3, 0, 60), ...(k.low ? { low: true } : null) }), home: () => ({ t: 'home', side: k.side === 'R' ? 'R' : 'L' }), do: () => ACTS[k.a] && ({ t: 'do', a: k.a, ...(k.a === 'm04f' && k.skip != null && k.skip !== '' ? { skip: num(k.skip, 1, 0, 2) | 0 } : null), v: num(k.v, 40, 5, 100), from: k.from === '' || k.from == null ? '' : num(k.from, 0, 0, 3) | 0 }) }[k.t] || (() => null))()).filter(Boolean) }); }
   return o;
 }
-root.BG = { simulate, score, monte, code, example, full, check, targets, solidsOf, outline, inLaunch, inHome, armsIn, MIDMAT, REST, dockOf, freshState, norm, ACTS, NAMES, MAX, SOLIDS, DOCKS, LINES, TABLE, LAUNCH_R, MATCH, TOKENS, ROBOT, DO, GO, HOME };
+root.BG = { simulate, score, monte, code, example, full, check, targets, solidsOf, outline, inLaunch, inHome, armsIn, rampAt, MIDMAT, REST, dockOf, freshState, norm, ACTS, NAMES, MAX, SOLIDS, DOCKS, LINES, TABLE, LAUNCH_R, MATCH, TOKENS, ROBOT, DO, GO, HOME };
 if (typeof module !== 'undefined') module.exports = root.BG;
 })(typeof window !== 'undefined' ? window : globalThis);
